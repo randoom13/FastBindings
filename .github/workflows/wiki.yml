@@ -1,0 +1,19 @@
+name: wiki
+
+# Publishes docs/wiki as the repository's GitHub wiki (scripts/publish-wiki.sh). The release workflow does the same when
+# it publishes; run this one from the Actions tab (Run workflow, on master) to publish the pages alone.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # pushing to the wiki
+
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: publish docs/wiki
+        env:
+          GH_TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
+        run: scripts/publish-wiki.sh "Wiki: docs/wiki at ${GITHUB_SHA::7}"

@@ -15,10 +15,12 @@ properties.
 All four have one version and the same features, except where a page says otherwise.
 
 ## Pages
-- [[New since 1.1.3|New-since-1.1.3]]: what the next release adds and fixes.
+- [[1.2.0|1.2.0]]: what 1.2.0 adds and fixes since 1.1.3.
 - [[Avalonia|Avalonia]], [[MAUI|MAUI]], [[WPF|WPF]]: every feature with an example on that platform.
 - [[Diagnostics|Diagnostics]]: finding out what goes wrong in a binding.
-- [[1.1.3|1.1.3]]: the page of the last release.
+- [[1.1.3|1.1.3]]: the page of the 1.1.3 release.
+- [[The idea|The-idea]]: why FastBindings exists (the wiki's first home page), and [[1.1.4|1.1.4]], notes written for a
+  version that was never released.
 
 ## Which binding
 | | reads the view-model through | value |
