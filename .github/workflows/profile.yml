@@ -28,10 +28,11 @@ jobs:
         shell: bash
         run: |
           git fetch -q --depth=50 origin ${{ github.ref }}
-          git checkout 726ec9a -- FastBinding.Net5 FastBinding.Net4.5
+          # removed first: a checkout over them would keep the files added since (Diagnostics), which 726ec9a cannot build
+          git rm -rq FastBinding.Net5 FastBinding.Net4.5 && git checkout 726ec9a -- FastBinding.Net5 FastBinding.Net4.5
           dotnet build FastBinding.Net5.Benchmark -c Release -o out/net5-before
           dotnet build FastBinding.Net4.5.Benchmark -c Release -o out/net45-before
-          git checkout HEAD -- FastBinding.Net5 FastBinding.Net4.5
+          git rm -rqf FastBinding.Net5 FastBinding.Net4.5 && git checkout HEAD -- FastBinding.Net5 FastBinding.Net4.5
       - name: WPF without a profiler, before and after (step times and GC pauses)
         shell: bash
         run: |
