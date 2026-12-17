@@ -85,7 +85,11 @@ namespace FastBindings.Tests
         public void A_two_way_binding_starts_from_the_view_model(bool async)
         {
             var vm = new Vm { Index = 1 };
+#if AGAINST_1_1_3   // 1.1.3 has no AsyncCommonBinding for 4.5: both cases check the synchronous one
+            using var ui = Ui.Show(new TwoWayCombo(), vm);
+#else
             using var ui = Ui.Show(async ? new AsyncTwoWayCombo() : (FrameworkElement)new TwoWayCombo(), vm);
+#endif
             for (var i = 0; i < 10; i++) Ui.Settle();   // the async binding reads its value on the dispatcher
             var combo = (ComboBox)ui.View.FindName("Combo");
             Assert.Equal(1, vm.Index);

@@ -113,6 +113,7 @@ namespace FastBindings.Tests
             Assert.Equal("none", ui.Find<TextBlock>("Text").Text);
         }
 
+#if !AGAINST_1_1_3   // Values, BackValues and FallbackValue came after 1.1.3
         [WpfFact]
         public void Values_map_what_the_target_shows_and_back_values_what_the_source_is_given()
         {
@@ -143,6 +144,8 @@ namespace FastBindings.Tests
             using var ui = Ui.Show(new Mapped(), vm);
             Assert.Equal("oops", ui.Find<TextBlock>("Fails").Text);
         }
+
+#endif
 
         [WpfFact]
         public void A_change_on_a_worker_thread_reaches_the_control()
