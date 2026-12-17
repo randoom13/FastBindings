@@ -24,6 +24,7 @@
     <Copyright>The MIT License</Copyright>
     <RepositoryUrl>https://github.com/randoom13/FastBindings</RepositoryUrl>
     <PackageReadmeFile>ReadMe.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression> <!-- LICENSE.txt -->
   </PropertyGroup>
 
   <ItemGroup>

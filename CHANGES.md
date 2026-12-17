@@ -7,6 +7,7 @@ start a new one.
 ## Next release
 
 - Packages go to nuget.org through Trusted Publishing (the nuget workflow): no NuGet API key is stored.
+- `FastBindings` (Avalonia) and `FastBindings.MAUI` state their license (MIT) on nuget.org, as the WPF packages do.
 
 ## 1.2.0
 
