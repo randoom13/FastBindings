@@ -65,8 +65,8 @@ jobs:
         shell: bash
         run: |
           git rm -rq FastBinding.Net5 && git checkout c0f53c7 -- FastBinding.Net5
-          rm FastBinding.Net5.Tests/DiagnosticsTests.cs   # FastBindingsDiagnostics is not in 1.1.3
-      - run: dotnet test FastBinding.Net5.Tests -c Release --logger "console;verbosity=normal" --blame-hang-timeout 2m
+      # Against113: leaves out the tests of what came after 1.1.3 (they could not build against it)
+      - run: dotnet test FastBinding.Net5.Tests -c Release -p:Against113=true --logger "console;verbosity=normal" --blame-hang-timeout 2m
 
   # the .NET Framework 4.5 tests against FastBindings.WPF_45 1.1.3's sources (c0f53c7), built by this branch's SDK-style project
   wpf-net45-1-1-3:
@@ -85,10 +85,8 @@ jobs:
           cp FastBinding.Net4.5/FastBinding.Net4.5.csproj /tmp/net45.csproj
           git rm -rq FastBinding.Net4.5 && git checkout c0f53c7 -- FastBinding.Net4.5
           cp /tmp/net45.csproj FastBinding.Net4.5/FastBinding.Net4.5.csproj
-          cd FastBinding.Net4.5.Tests
-          rm DiagnosticsTests.cs Views/AsyncTwoWayCombo.xaml Views/AsyncTwoWayCombo.xaml.cs   # not in 1.1.3 (no AsyncCommonBinding for 4.5)
-          sed -i 's/async ? new AsyncTwoWayCombo() : //' BugTests.cs
-      - run: dotnet test FastBinding.Net4.5.Tests -c Release --logger "console;verbosity=normal" --blame-hang-timeout 2m
+      # Against113: leaves out the tests of what came after 1.1.3, and AsyncCommonBinding (not in 1.1.3 for 4.5)
+      - run: dotnet test FastBinding.Net4.5.Tests -c Release -p:Against113=true --logger "console;verbosity=normal" --blame-hang-timeout 2m
 
   # timings, not a pass/fail check: WPF's classic {Binding} and CommonBinding, this branch and 1.1.3
   wpf-benchmark:

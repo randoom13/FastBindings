@@ -21,4 +21,14 @@
     <ProjectReference Include="..\FastBinding.Net5\FastBinding.Net5.csproj" />
   </ItemGroup>
 
+  <!-- -p:Against113=true: only the tests that 1.1.3's API can build, for the CI jobs that run them against 1.1.3's sources
+       (no Values or BackValues tables, no diagnostics, none of the features added since) -->
+  <PropertyGroup Condition="'$(Against113)' == 'true'">
+    <DefineConstants>$(DefineConstants);AGAINST_1_1_3</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Against113)' == 'true'">
+    <Compile Remove="DiagnosticsTests.cs;DiagnosticsModels.cs;BindingLoggerTests.cs;FeatureTests.cs;FeatureModels.cs;Views\Features.xaml.cs;Views\Mapped.xaml.cs;Views\Faults.xaml.cs" />
+    <Page Remove="Views\Features.xaml;Views\Mapped.xaml;Views\Faults.xaml" />
+  </ItemGroup>
+
 </Project>
