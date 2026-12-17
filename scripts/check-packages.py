@@ -36,6 +36,9 @@ for package, files in expected.items():
         problems.append("no readme in the nuspec")
     elif readme.group(1).replace("\\", "/") not in names:
         problems.append(f"no {readme.group(1)}")
+    # and its license (FastBindings and FastBindings.MAUI had none up to 1.2.0)
+    if "<license" not in nuspec:
+        problems.append("no license in the nuspec")
     print(f"{'ok' if not problems else 'FAIL':8} {path.name}: {', '.join(libs)}" + (f"  — {'; '.join(problems)}" if problems else ""))
     failures += bool(problems)
 sys.exit(1 if failures else 0)

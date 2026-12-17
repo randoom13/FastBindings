@@ -31,6 +31,7 @@
 		<Title>Advanced Fast Binding MAUI</Title>
     		<Description>Advanced Bindings</Description>
 		<PackageReadmeFile>ReadMe.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression> <!-- LICENSE.txt -->
     		<Authors>Chronos</Authors>
                 <Owners>O.Kl</Owners>
 		<Version>1.1.3</Version>
