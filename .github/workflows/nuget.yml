@@ -1,0 +1,43 @@
+name: nuget
+
+# Pushes the packages of a GitHub release that is already made (e.g. v1.2.0) to nuget.org: for a release made while the
+# repository had no NUGET_API_KEY secret. It builds nothing: the packages are the release's own .nupkg and .snupkg files.
+# Run it from the Actions tab (Run workflow) once the NUGET_API_KEY secret is set (Settings → Secrets and variables →
+# Actions). A version already on nuget.org is skipped, so running it twice does no harm.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the release whose packages to push (vX.Y.Z)
+        required: true
+        default: v1.2.0
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: the release's packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.nupkg' --pattern '*.snupkg' --dir packages
+          ls -l packages
+          ls packages/*.nupkg > /dev/null
+      - name: push to nuget.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::error::no NUGET_API_KEY secret: add it under Settings → Secrets and variables → Actions, then run this again"
+            exit 1
+          fi
+          # each .snupkg next to its .nupkg goes to nuget.org's symbol server with it
+          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          echo "pushed $(ls packages/*.nupkg | xargs -n1 basename | paste -sd ' ') to nuget.org" | tee -a "$GITHUB_STEP_SUMMARY"
