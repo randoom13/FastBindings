@@ -25,6 +25,14 @@ namespace FastBindings
             set => _arg.FallBackValue = value;
         }
 
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
         protected readonly BindingValueArg _arg = new BindingValueArg();
 
         [DefaultValue(CacheStrategy.None)]

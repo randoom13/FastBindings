@@ -12,14 +12,22 @@ namespace FastBindings
 
 
         [DefaultValue(null)]
-        public object TargetNullValue
+        public object? TargetNullValue
         {
             get => _arg.TargetNullValue;
             set => _arg.TargetNullValue = value;
         }
 
         [DefaultValue(null)]
-        public object FallbackValue
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
         {
             get => _arg.FallBackValue;
             set => _arg.FallBackValue = value;
@@ -32,7 +40,7 @@ namespace FastBindings
 
 
         [DefaultValue(null)]
-        public IEnumerable<ValueItem> Values
+        public IEnumerable<ValueItem>? Values
         {
             get => _arg.Values;
             set

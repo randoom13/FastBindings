@@ -24,6 +24,9 @@ namespace FastBindings
             return val ?? TargetNullValue;
         }
 
+        // whether either table maps anything: a binding that maps no value may skip this step (the direct push)
+        internal bool MapsValues => _forwardHolder.Has || _backHolder.Has;
+
         public object? TargetNullValue { get; set; }
         public object? FallBackValue { get; set; }
 
@@ -51,7 +54,8 @@ namespace FastBindings
 
         public object? CalculateBackValue(object? val)
         {
-            return _forwardHolder.Has ? _forwardHolder.CalculateValue(val) : val;
+            // the target's value mapped back through BackValues (upstream mapped it through Values, the forward table)
+            return _backHolder.Has ? _backHolder.CalculateValue(val) : val;
         }
     }
 
@@ -66,6 +70,14 @@ namespace FastBindings
 
         [DefaultValue(null)]
         public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
         {
             get => _arg.FallBackValue;
             set => _arg.FallBackValue = value;

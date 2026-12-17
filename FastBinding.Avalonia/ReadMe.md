@@ -117,6 +117,10 @@ $[[ancsestorType/ancestorsLevel].dependencyProperty(event)][optional] — parent
 $[[this].dependencyProperty(event)][optional] — target itself
 ```
 p/s For event binding returns result as EventInfoArgs.
+An event source has no value until its event fires: a binding whose sources are all events writes nothing when it starts or its
+DataContext changes (it called its target with null as if the event had happened). A method target takes the value
+(`Target="Noted("` → `Noted(object? args)`) or nothing (`Counted()`: the event as a signal); `DataContextSource="ViewType/1"`
+sends an event in an item template to the view's own DataContext.
 
 optional - An additional optional field that helps get/set values with using 
 the same dot notation as for accessing ViewModel properties.
@@ -170,6 +174,43 @@ Examples:
                 <TextBlock Text="{custom:FastBinding Mod.MyProperty;MyProperty2;$[[ListBox/1].ActualWidth], CacheStrategy=Simple,ConverterName=Test, ConverterPath=Mod}" />
 <TextBox Text="{custom:AsyncFastBinding Mod.Test, NotificationName =UU, NotificationPath=Mod}" />
 ```
+
+[BoolCommonBinding] — classes bound to a value
+----------------------------------------------
+Avalonia's XAML compiler takes only its own binding object or a constant `bool` on `Classes.name`; a `CommonBinding` there stops
+the build (AVLN3000). `BoolCommonBinding` is a `CommonBinding` whose markup extension returns `bool`, so it is accepted, and it keeps
+the class following its value:
+```xml
+<Border Classes.error="{f:BoolCommonBinding IsBlocking}" Classes.selected="{f:BoolCommonBinding Item.IsPicked}" />
+```
+Everything a `CommonBinding` takes works (DataContextSource, converters, `$[[...]]` sources, diagnostics). It is one-way; a null,
+unset or failed value takes the class off. On an ordinary `bool` property it is an ordinary binding.
+
+[Diagnostics] — what goes wrong in a binding
+-----------------------------------------------
+Set a logger before views load; every problem a binding meets is reported to it, with the binding's description
+(the view's file, the target type and property, the binding's parameters as written):
+```csharp
+public sealed class MyBindingLogger : FastBindings.Diagnostics.BindingLogger
+{
+    public override void Warning(BindingIssue issue) => Console.WriteLine("binding warning: " + issue);
+    public override void Error(BindingIssue issue) => Console.WriteLine("binding error: " + issue);
+    // public override void Trace(BindingIssue issue) — fast paths that fell back to the general one, for tuning
+}
+
+FastBindingsDiagnostics.Logger = new MyBindingLogger();   // null (the default): nothing is described or reported
+```
+e.g. `GetterThrew · MainView.axaml · TextBlock.Text ← {CommonBinding Title} · element 'Header' · DataContext MainViewModel · InvalidOperationException: …`
+Kinds (BindingIssueKind): errors GetterThrew, SetterThrew, ForwardConverterThrew, BackConverterThrew, TargetRefusedValue,
+MethodTargetThrew, EventSourceFailed, AsyncSourceFaulted, NotificationFilterThrew, SourcesInvalid; warnings PathNotFound,
+NoGetter, NoSetter, WriteBackTypeMismatch, ValueNotAssignable, AncestorNotFound (ParentNotFound on MAUI); trace FastPathUnavailable.
+Equal declarations share one description (a row template is one, not one per row), and an issue is reported the 1st, 10th,
+100th … time it recurs (`issue.Occurrences`). A logger is called on the thread the binding ran on, and an exception it
+throws is dropped. A name that is not a property shows the binding's FallBackValue (it showed "False").
+Not reported, as a platform binding takes them without complaint: a null in the middle of a path (the path has no value), no
+value for a property that cannot hold null (Avalonia: it goes back to its default, as does a converter's `UnsetValue`;
+`DoNothing` leaves it), and a name not found on the DataContext a control inherits before its own arrives — a name not found is
+reported only if the control still has a DataContext of that type once the dispatcher has caught up and the control is shown.
 
 #FIXED
 It will work

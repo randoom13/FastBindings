@@ -3,6 +3,7 @@ using FastBindings.Helpers;
 using FastBindings.Interfaces;
 using System;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Markup;
 
@@ -13,21 +14,21 @@ namespace FastBindings
         private readonly BindingUpdateManager<IPropertyAccessor> _updateManager;
 
         [DefaultValue(null)]
-        public string NotificationPath
+        public string? NotificationPath
         {
             get => _updateManager.NotificationPath;
             set => _updateManager.NotificationPath = value;
         }
 
        [DefaultValue(null)]
-        public string NotificationName
+        public string? NotificationName
         {
             get => _updateManager.NotificationName;
             set => _updateManager.NotificationName = value;
         }
 
         [DefaultValue(null)]
-        public INotificationFilter Notification
+        public INotificationFilter? Notification
         {
             get => _updateManager.Notification;
             set => _updateManager.Notification = value;
@@ -40,21 +41,21 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public string DataContextSource
+        public string? DataContextSource
         {
             get => _updateManager.DataContextSource;
             set => _updateManager.DataContextSource = value;
         }
 
         [DefaultValue(null)]
-        public string ConverterPath
+        public string? ConverterPath
         {
             get => _updateManager.ConverterPath;
             set => _updateManager.ConverterPath = value;
         }
 
         [DefaultValue(null)]
-        public string ConverterName
+        public string? ConverterName
         {
             get => _updateManager.ConverterName;
             set => _updateManager.ConverterName = value;
@@ -68,7 +69,7 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public IValueConverterBase Converter
+        public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
@@ -86,7 +87,7 @@ namespace FastBindings
             Sources = sources;
         }
 
-        public override object ProvideValue(IServiceProvider serviceProvider)
+        public override object? ProvideValue(IServiceProvider serviceProvider)
         {
             if (string.IsNullOrEmpty(Sources))
                 return DependencyProperty.UnsetValue;
@@ -100,6 +101,7 @@ namespace FastBindings
 
             if (targetObject == null)
                 return DependencyProperty.UnsetValue;
+            _updateManager.Description = Diagnostics.BindingDescriptions.For(this, targetObject.GetType().Name, targetProperty.Name, serviceProvider);
 
             if (_updateManager.CanSubscribeOnDataContext(targetObject))
             {
@@ -110,7 +112,7 @@ namespace FastBindings
         }
 
         internal override void LazyInitialization(DependencyObject targetObject, DependencyProperty targetProperty,
-    DependencyObject dataContextObj)
+    DependencyObject? dataContextObj)
         {
             _updateManager.InitializeAndRefresh(targetObject, targetProperty, CacheStrategy, dataContextObj);
         }

@@ -1,9 +1,7 @@
 ﻿using FastBindings.Helpers;
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Linq;
 using System.Windows;
 using System.Windows.Markup;
 using System.Xaml;
@@ -12,7 +10,7 @@ namespace FastBindings
 {
     public class BindingValueArg
     {
-        public object CalculateValue(object val)
+        public object? CalculateValue(object? val)
         {
             if (val is ExceptionHolder)
             {
@@ -26,14 +24,17 @@ namespace FastBindings
             return val ?? TargetNullValue;
         }
 
-        public object TargetNullValue { get; set; }
-        public object FallBackValue { get; set; }
+        // whether either table maps anything: a binding that maps no value may skip this step (the direct push)
+        internal bool MapsValues => _forwardHolder.Has || _backHolder.Has;
+
+        public object? TargetNullValue { get; set; }
+        public object? FallBackValue { get; set; }
 
 
         private ValuesHolder _forwardHolder = new ValuesHolder();
         private ValuesHolder _backHolder = new ValuesHolder();
 
-        public IEnumerable<ValueItem> Values
+        public IEnumerable<ValueItem>? Values
         {
             get => _forwardHolder.Values;
             set
@@ -42,7 +43,7 @@ namespace FastBindings
             }
         }
 
-        public IEnumerable<ValueItem> BackValues
+        public IEnumerable<ValueItem>? BackValues
         {
             get => _backHolder.Values;
             set
@@ -51,23 +52,32 @@ namespace FastBindings
             }
         }
 
-        public object CalculateBackValue(object val)
+        public object? CalculateBackValue(object? val)
         {
-            return _forwardHolder.Has ? _forwardHolder.CalculateValue(val) : val;
+            // the target's value mapped back through BackValues (upstream mapped it through Values, the forward table)
+            return _backHolder.Has ? _backHolder.CalculateValue(val) : val;
         }
     }
 
     public abstract class BaseBinding : MarkupExtension
     {
         [DefaultValue(null)]
-        public object TargetNullValue
+        public object? TargetNullValue
         {
             get => _arg.TargetNullValue;
             set => _arg.TargetNullValue = value;
         }
 
         [DefaultValue(null)]
-        public object FallbackValue
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
         {
             get => _arg.FallBackValue;
             set => _arg.FallBackValue = value;
@@ -80,7 +90,7 @@ namespace FastBindings
 
 
         [DefaultValue(null)]
-        public IEnumerable<ValueItem> Values
+        public IEnumerable<ValueItem>? Values
         {
             get => _arg.Values;
             set
@@ -90,7 +100,7 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public IEnumerable<ValueItem> BackValues
+        public IEnumerable<ValueItem>? BackValues
         {
             get => _arg.BackValues;
             set
@@ -98,6 +108,7 @@ namespace FastBindings
                 _arg.BackValues = value;
             }
         }
+
 
         /* track binding likes
          <TextBox>
@@ -108,17 +119,17 @@ namespace FastBindings
         protected void PrepareInitialization(DependencyObject targetObject, DependencyProperty targetProperty)
         {
             var topParent = targetObject;
-            RoutedEventHandler handler = null;
+            RoutedEventHandler? handler = null;
             handler = (sender, _) =>
             {
                 if (handler == null)
                     return;
 
-                VisualTreeHelperEx.UnSubscribeLoaded(topParent, handler);
+                VisualTreeHelperEx.UnSubscribeOnLoaded(topParent, handler);
                 handler = null;
                 LazyInitialization(targetObject, targetProperty, null);
             };
-            if (!VisualTreeHelperEx.SubscribeLoaded(topParent, handler))
+            if (!VisualTreeHelperEx.SubscribeOnLoaded(topParent, handler))
                 handler = null;
         }
 
@@ -127,23 +138,23 @@ namespace FastBindings
         {
             var objectProvider = serviceProvider.GetService(typeof(IRootObjectProvider)) as IRootObjectProvider;
             var topParent = objectProvider?.RootObject as DependencyObject;
-            RoutedEventHandler handler = null;
+            RoutedEventHandler? handler = null;
             handler = (sender, _) =>
             {
                 if (handler == null)
                     return;
 
-                VisualTreeHelperEx.UnSubscribeLoaded(topParent, handler);
+                VisualTreeHelperEx.UnSubscribeOnLoaded(topParent, handler);
                 handler = null;
                 var dataContextParent = VisualTreeHelperEx.FindParentByValue(topParent, targetObject);
                 LazyInitialization(targetObject, targetProperty, dataContextParent);
             };
-            if (!VisualTreeHelperEx.SubscribeLoaded(topParent, handler))
+            if (!VisualTreeHelperEx.SubscribeOnLoaded(topParent, handler))
                 handler = null;
         }
 
         internal abstract void LazyInitialization(DependencyObject targetObject, DependencyProperty targetProperty,
-            DependencyObject dataContextObj);
+            DependencyObject? dataContextObj);
 
     }
 

@@ -3,6 +3,8 @@
     <TargetFramework>net5.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
+    <!-- builds on any machine (Windows' reference assemblies come from NuGet) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>FastBindings</RootNamespace>
     <AssemblyName>FastBinding.Net5</AssemblyName>
     <PackageTags>#Binding #AsyncBinding #WPF #MAUI #Avalonia</PackageTags>
@@ -23,9 +25,6 @@
     <PackageReadmeFile>ReadMe.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile> <!-- Specify the license file name -->
   </PropertyGroup>
-  <ItemGroup>
-    <None Remove="OneWayCommonBinding.cs~RF43ad3616.TMP" />
-  </ItemGroup>
   <ItemGroup>
     <None Include="..\FastBinding.Avalonia\ReadMe.md">
       <Pack>True</Pack>

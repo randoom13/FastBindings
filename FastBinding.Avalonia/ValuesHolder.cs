@@ -14,7 +14,8 @@ namespace FastBindings
             return _vals!.TryGetValue(val, out object? obj) ? obj : val;
         }
 
-        public bool Has => Values?.Any() == true;
+        // read for every value, so kept rather than asked of the collection each time
+        public bool Has { get; private set; }
         private IEnumerable<ValueItem>? _values;
         private object? _nullValues;
 
@@ -41,11 +42,12 @@ namespace FastBindings
         private void CalculateVals()
         {
             _vals = null;
-            if (Values?.Any() == true)
+            Has = Values?.Any() == true;
+            if (Has)
             {
                 _vals = new Dictionary<object, object>();
                 _nullValues = null;
-                foreach (var item in Values.Where(it => it.Value != null))
+                foreach (var item in Values!.Where(it => it.Value != null))
                 {
                     var key = item.Keys;
                     if (key == null)

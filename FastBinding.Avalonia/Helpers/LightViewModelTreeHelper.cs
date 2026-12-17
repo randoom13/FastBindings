@@ -1,21 +1,21 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace FastBindings.Helpers
 {
     internal class LightViewModelTreeHelper : IViewModelTreeHelper<object>
     {
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public object? GetFinalViewModel(object? propertyAccessor, string fullPropertyPath)
         {
-            var item = GetPropertyInfos(propertyAccessor, fullPropertyPath).LastOrDefault();
-            if (item == null)
-                return null;
-
-            var info = MembersHelper.GetPropertyAccessor(item.Accessor.GetType());
-            return info.GetProperty(item.Accessor, item.Name);
+            if (!TryOwnerOfLast(propertyAccessor, fullPropertyPath, out var owner, out var name) || owner == null)
+                return null;   // a null object on the path: no value, as a platform binding has none
+            return MembersHelper.GetPropertyAccessor(owner.GetType()).GetProperty(owner, name);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public object? GetFinalViewModelEx(object? propertyAccessor, string propertyPath)
         {
             if (propertyAccessor == null)
@@ -25,66 +25,79 @@ namespace FastBindings.Helpers
             return info.GetProperty(propertyAccessor, propertyPath);
         }
 
-        private static IEnumerable<ViewModelPropertyInfo<object>> GetPropertyInfos(object? propertyAccessor, string propertyPath)
+        /// <summary>
+        /// The object the path's last name is read from, and that name, the names before it read one after the other with nothing
+        /// allocated — what <see cref="GetPropertyInfos"/>'s last entry holds; false where it has none (no object to start from).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static bool TryOwnerOfLast(object? propertyAccessor, string propertyPath, out object? owner, out string name)
+        {
+            owner = null;
+            name = string.Empty;
+            if (propertyAccessor == null)
+                return false;
+            var names = CommonViewModelTreeHelper.Segments(propertyPath);
+            if (names.Length == 0)
+                return false;
+            for (int index = 0; index < names.Length - 1 && propertyAccessor != null; index++)
+                propertyAccessor = MembersHelper.GetPropertyAccessor(propertyAccessor.GetType()).GetProperty(propertyAccessor, names[index]);
+            owner = propertyAccessor;
+            name = names[names.Length - 1];
+            return true;
+        }
+
+        private static readonly ViewModelPropertyInfo<object>[] NoInfos = new ViewModelPropertyInfo<object>[0];
+
+        // The same entries the earlier iterator yielded (an entry per name, its accessor null after a null object on the path),
+        // built straight into an array: no iterator, no second copy by ToArray, the path split once per path string.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static ViewModelPropertyInfo<object>[] GetPropertyInfos(object? propertyAccessor, string propertyPath)
         {
             if (propertyAccessor == null)
-                yield break;
+                return NoInfos;
 
-            var splittenPropertyPath = propertyPath.Split(new[] { CommonViewModelTreeHelper.PropertyLevelMark }, StringSplitOptions.RemoveEmptyEntries);
-
-            for (int index = 0; index < splittenPropertyPath.Length; index++)
+            var names = CommonViewModelTreeHelper.Segments(propertyPath);
+            var infos = new ViewModelPropertyInfo<object>[names.Length];
+            for (int index = 0; index < names.Length; index++)
             {
-                string propertyName = splittenPropertyPath.ElementAt(index);
-                yield return new ViewModelPropertyInfo<object>(propertyAccessor!, propertyName);
-                if (propertyAccessor != null && index != splittenPropertyPath.Length - 1)
+                string propertyName = names[index];
+                infos[index] = new ViewModelPropertyInfo<object>(propertyAccessor!, propertyName);
+                if (propertyAccessor != null && index != names.Length - 1)
                 {
                     var info = MembersHelper.GetPropertyAccessor(propertyAccessor.GetType());
                     propertyAccessor = info.GetProperty(propertyAccessor, propertyName);
                 }
             }
+            return infos;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public IEnumerable<ViewModelPropertyInfo<object>> CalculateSubscribers(string propertyName, object? dataContext)
         {
             return GetPropertyInfos(dataContext, propertyName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public object? GetViewModelProperty(string propertyName, object? dataContext)
         {
-            var item = GetPropertyInfos(dataContext, propertyName).LastOrDefault();
-            if (item == null || item.Name == null)
-            {
-                return null;
-            }
-            var info = MembersHelper.GetPropertyAccessor(item.Accessor.GetType());
-            return info.GetProperty(item.Accessor, item.Name);
+            if (!TryOwnerOfLast(dataContext, propertyName, out var owner, out var name) || owner == null)
+                return null;   // a null object on the path: no value, as a platform binding has none
+            return MembersHelper.GetPropertyAccessor(owner.GetType()).GetProperty(owner, name);
         }
 
         public void SetViewModelProperty(string propertyName, object? dataContext, object? value)
         {
-            var propertyAccessor = dataContext;
-            if (propertyAccessor == null)
-                return;
-
-            var item = GetPropertyInfos(propertyAccessor, propertyName).LastOrDefault();
-            if (item != null)
-            {
-                if (!CommonViewModelTreeHelper.SetViewModelProperty(item.Name, item.Accessor, value))
-                {
-                    var info = MembersHelper.GetPropertyAccessor(item.Accessor.GetType());
-                    info.SetProperty(item.Accessor, item.Name, value);
-                }
-            }
+            if (!TryOwnerOfLast(dataContext, propertyName, out var owner, out var name) || owner == null)
+                return;   // a null object on the path: nothing to write into
+            if (!CommonViewModelTreeHelper.SetViewModelProperty(name, owner, value))
+                MembersHelper.GetPropertyAccessor(owner.GetType()).SetProperty(owner, name, value);
         }
 
         public Type? GetViewModelPropertyType(string propertyName, object? dataContext)
         {
-            var item = GetPropertyInfos(dataContext, propertyName).LastOrDefault();
-            if (item == null)
-                return null;
-
-            var info = MembersHelper.GetPropertyAccessor(item.Accessor.GetType());
-            return info.GetPropertyGetterType(item.Name);
+            if (!TryOwnerOfLast(dataContext, propertyName, out var owner, out var name) || owner == null)
+                return null;   // a null object on the path: no value, as a platform binding has none
+            return MembersHelper.GetPropertyAccessor(owner.GetType()).GetPropertyGetterType(name);
         }
     }
 }

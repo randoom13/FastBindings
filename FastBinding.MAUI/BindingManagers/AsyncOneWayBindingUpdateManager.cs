@@ -1,26 +1,26 @@
-﻿using FastBindings.Helpers;
+﻿using FastBindings.Diagnostics;
+using FastBindings.Helpers;
 using FastBindings.Interfaces;
 using FastBindings.StateManagerObjects;
 
 namespace FastBindings.BindingManagers
 {
-    internal abstract class BaseOneWayBindingUpdateManager<T, TFilter> where TFilter : IBaseNotificationFilter
+    internal class AsyncOneWayBindingUpdateManager<T>
     {
-        public BaseOneWayBindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg arg)
+        public AsyncOneWayBindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg arg)
         {
             _treeHelper = treeHelper;
-            _convertersProxy = new ConvertersProxy<T>(_treeHelper);
-            _notificationProxy = new NotificationProxy<TFilter, T>(_treeHelper);
             _arg = arg;
+            _convertersProxy = new ConvertersProxy<T>(_treeHelper);
+            _notificationProxy = new NotificationProxy<IBaseNotificationFilter, T>(_treeHelper);
         }
-
-        protected readonly BindingValueArg _arg;
-        protected readonly TargetInfo _targetInfo = new TargetInfo();
-        protected readonly IViewModelTreeHelper<T> _treeHelper;
-        protected ISourceStateManager[] _sourceStateManagers = Array.Empty<ISourceStateManager>();
-        protected readonly ConvertersProxy<T> _convertersProxy;
-        protected readonly WeakReference _targetObjectRef = new(null);
-        protected readonly NotificationProxy<TFilter, T> _notificationProxy;
+        private readonly TargetInfo _targetInfo = new TargetInfo();
+        private readonly BindingValueArg _arg;
+        private readonly IViewModelTreeHelper<T> _treeHelper;
+        private ISourceStateManager[] _sourceStateManagers = Array.Empty<ISourceStateManager>();
+        private readonly ConvertersProxy<T> _convertersProxy;
+        private readonly WeakReference _targetObjectRef = new(null);
+        private readonly NotificationProxy<IBaseNotificationFilter, T> _notificationProxy;
 
         public string Target
         {
@@ -29,6 +29,11 @@ namespace FastBindings.BindingManagers
         }
 
         public string Sources { get; set; } = string.Empty;
+
+        /// <summary>What this binding reports its problems as (null while no logger is set).</summary>
+        internal BindingDescription? Description { get; set; }
+
+        private string ConverterDetail() => $"converter {(_convertersProxy.Converter?.GetType().Name ?? _convertersProxy.ConverterPath ?? "")}{(_convertersProxy.ConverterName != null ? " '" + _convertersProxy.ConverterName + "'" : "")}";
 
         public string? NotificationPath
         {
@@ -42,7 +47,7 @@ namespace FastBindings.BindingManagers
             set => _notificationProxy.NotificationName = value;
         }
 
-        public TFilter? Notification
+        public IBaseNotificationFilter? Notification
         {
             get => _notificationProxy.Notification;
             set => _notificationProxy.Notification = value;
@@ -72,101 +77,20 @@ namespace FastBindings.BindingManagers
             set => _convertersProxy.Converter = value;
         }
 
-        protected bool _updatingTarget = false;
-        protected DataContextParams _dataContextParams = new();
+        public object? TargetNullValue => _arg.TargetNullValue;
+        public object? FallBackValue => _arg.FallBackValue;
 
-        protected bool CanUpdateTarget(object? value)
-          => !(value is ExceptionHolder) || _targetInfo.IsObserver;
-
-        protected void UpdateTarget(BindableObject target, object? value)
-        {
-            _updatingTarget = true;
-            try
-            {
-                if (!_targetInfo.IsIniailized)
-                {
-                    _targetInfo.Initialize(target);
-                }
-                if (_targetInfo.IsObserver)
-                {
-                    var initialAccessor = _dataContextParams.GetDataContext(_dataContextParams.GetDataContextTarget(target));
-                    var obj1 = _treeHelper.GetViewModelProperty(_targetInfo.ObserverTarget, initialAccessor);
-                    if (_targetInfo.Proxy == null || !ReferenceEquals(obj1, _targetInfo.Proxy.Target))
-                    {
-                        var getterType = _treeHelper.GetViewModelPropertyType(_targetInfo.ObserverTarget, initialAccessor);
-                        if (getterType == null || (!ReflectionUtility.ContainsInterface(getterType,
-                            new[] { typeof(IObserver<>), typeof(ISubscriber<>) })) || obj1 == null)
-                        {
-                            System.Diagnostics.Debug.Write($"[FastBinding] Could not find target observer {getterType?.ToString() ?? "none"} from" +
-                                $"{_targetInfo.ObserverTarget}");
-                            return;
-                        }
-                        if (_targetInfo.Proxy == null || !ReferenceEquals(_targetInfo.Proxy?.Target, obj1))
-                        {
-                            _targetInfo.Proxy?.OnCompleted();
-                            _targetInfo.Proxy = new SubscriberProxy(obj1);
-                        }
-                    }
-                    var holder = value as ExceptionHolder;
-                    if (holder != null)
-                        _targetInfo.Proxy.OnError(holder.Exception);
-                    else
-                        _targetInfo.Proxy.OnNext(value);
-
-                    return;
-                }
-
-                if (!_targetInfo.IsDependencyObject)
-                {
-                    var initialAccessor = _dataContextParams.GetDataContext(_dataContextParams.GetDataContextTarget(target));
-                    _treeHelper.SetViewModelProperty(Target, initialAccessor, value);
-                    return;
-                }
-
-                var obj = _targetInfo.TargetObj;
-                var property = _targetInfo.TargetObjProperty;
-                if (obj != null && property != null)
-                {
-                    obj.SetValue(property, value);
-                }
-                else
-                {
-                    if (obj == null)
-                    {
-                        System.Diagnostics.Debug.Write($"[FastBinding] Could not find target from {Target}");
-                    }
-                    else if (property == null)
-                    {
-                        System.Diagnostics.Debug.Write($"[FastBinding] Could not find target property from {Target}");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to target {Target}");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
-            }
-            finally
-            {
-                _updatingTarget = false;
-            }
-        }
-    }
-
-    internal class AsyncOneWayBindingUpdateManager<T> : BaseOneWayBindingUpdateManager<T, IBaseNotificationFilter>
-    {
-        public AsyncOneWayBindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg arg) : base(treeHelper, arg)
-        {
-        }
+        private bool _updatingTarget = false;
+        private DataContextParams _dataContextParams = new();
 
         public void Initialize(VisualElement targetObject, CacheStrategy cacheStrategy)
         {
             _targetObjectRef.Target = targetObject;
-            _sourceStateManagers = StateManagerFactory.Build(Sources, targetObject, _dataContextParams, cacheStrategy, _treeHelper);
+            using var scope = BindingLog.Enter(Description, targetObject);
+            _sourceStateManagers = StateManagerFactory.Build(Sources, targetObject, _dataContextParams, cacheStrategy, _treeHelper, Description);
             if (!_sourceStateManagers.Any())
             {
-                System.Diagnostics.Debug.Write("[AsyncFastBinding] Could not create managers");
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.SourcesInvalid, detail: "no source in '" + Sources + "'", target: targetObject, binding: Description);
                 return;
             }
             foreach (var stateManager in _sourceStateManagers.OfType<IAsyncSourceStateManager>())
@@ -181,14 +105,13 @@ namespace FastBindings.BindingManagers
 
             foreach (var stateManager in _sourceStateManagers)
             {
-                stateManager.PropertyUpdated += OnViewModelValueUpdated;
+                stateManager.ListenTo(this, Updated, OnViewModelValueUpdated);
                 stateManager.Subscribe(dataContext);
             }
 
             if (dataContext == null)
             {
-                System.Diagnostics.Debug.Write("[AsyncFastBinding] No dataContext");
-                UpdateTargetEx(_arg.TargetNullValue, initialTarget);
+                UpdateTargetEx(TargetNullValue, initialTarget);
             }
             else UpdateTargetEx(dataContext, initialTarget);
         }
@@ -213,14 +136,11 @@ namespace FastBindings.BindingManagers
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[AsyncFastBinding] An error occurred on binding to {target} on " +
-                        $"converter {_convertersProxy.ConverterName ?? "None"} during intialization");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.ForwardConverterThrew, ex, ConverterDetail(), target, dataContextType: dataContext?.GetType(), binding: Description);
                     value = new ExceptionHolder(ex);
                 }
             }
-            value = _arg.CalculateValue(value);
+            value = CalculateValue(value);
             if (CanUpdateTarget(value))
             {
                 var ars = NotificationArgs.CreateFromSource(target, value);
@@ -228,6 +148,10 @@ namespace FastBindings.BindingManagers
             }
         }
 
+        private object? CalculateValue(object? val) => _arg.CalculateValue(val);
+
+        // the listener for the source state managers, made once for every binding (see WeakEventPublisher.Listen)
+        private static readonly Action<object, object, object?> Updated = (manager, sender, value) => ((AsyncOneWayBindingUpdateManager<T>)manager).OnViewModelValueUpdated(sender, value!);
 
         private void OnViewModelValueUpdated(object? sender, object value)
         {
@@ -239,6 +163,7 @@ namespace FastBindings.BindingManagers
             var dispatcher = target.Dispatcher;
             if (!dispatcher.IsDispatchRequired)
             {
+                using var scope = BindingLog.Enter(Description, target);
                 OnViewModelValueUpdatedAsync(target, sender, value);
             }
             else
@@ -274,14 +199,12 @@ namespace FastBindings.BindingManagers
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[AsyncFastBinding] An error occurred while attempting to prepare data for update {target}");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.ForwardConverterThrew, ex, ConverterDetail(), target, dataContextType: dataContext?.GetType(), binding: Description);
                     value = new ExceptionHolder(ex);
                 }
             }
 
-            value = _arg.CalculateValue(value);
+            value = CalculateValue(value);
             if (CanUpdateTarget(value))
             {
                 var ars = NotificationArgs.CreateFromSource(sender, value);
@@ -312,6 +235,7 @@ namespace FastBindings.BindingManagers
             }
 
             var newValue = dataContextTarget?.BindingContext;
+            using var scope = BindingLog.Enter(Description, target);
             UpdateTargetAsync(newValue, sender, target);
         }
 
@@ -351,13 +275,11 @@ namespace FastBindings.BindingManagers
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[AsyncFastBinding] An error occurred while attempting to calculate value in converter for {target}");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.ForwardConverterThrew, ex, ConverterDetail(), target, dataContextType: dataContext?.GetType(), binding: Description);
                     value = new ExceptionHolder(ex);
                 }
             }
-            value = _arg.CalculateValue(value);
+            value = CalculateValue(value);
             if (CanUpdateTarget(value))
             {
                 var ars = NotificationArgs.CreateFromTarget(sender, value);
@@ -379,9 +301,80 @@ object? dataContext)
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.Write($"[AsyncFastBinding] An error occurred while attempting to update {target}");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.NotificationFilterThrew, ex, "notification " + (_notificationProxy.NotificationName ?? ""), target, value, dataContext?.GetType(), Description);
+            }
+        }
+
+        private bool CanUpdateTarget(object? value)
+            => !(value is ExceptionHolder) || _targetInfo.IsObserver;
+        private void UpdateTarget(BindableObject target, object? value)
+        {
+            _updatingTarget = true;
+            var stage = BindingIssueKind.MethodTargetThrew;   // what the catch reports: the observer, the view-model's setter or method, the control
+            try
+            {
+                if (!_targetInfo.IsIniailized)
+                {
+                    _targetInfo.Initialize(target);
+                }
+                if (_targetInfo.IsObserver)
+                {
+                    var initialAccessor = _dataContextParams.GetDataContext(_dataContextParams.GetDataContextTarget(target));
+                    var obj1 = _treeHelper.GetViewModelProperty(_targetInfo.ObserverTarget, initialAccessor);
+                    if (_targetInfo.Proxy == null || !ReferenceEquals(obj1, _targetInfo.Proxy.Target))
+                    {
+                        var getterType = _treeHelper.GetViewModelPropertyType(_targetInfo.ObserverTarget, initialAccessor);
+                        if (getterType == null || (!ReflectionUtility.ContainsInterface(getterType,
+                            new[] { typeof(IObserver<>), typeof(ISubscriber<>) })) || obj1 == null)
+                        {
+                            if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.PathNotFound, detail: $"Target '{_targetInfo.ObserverTarget}' is no IObserver<T> or ISubscriber<T> (its type: {getterType?.Name ?? "none"})", target: target, value: value, binding: Description);
+                            return;
+                        }
+                        if (_targetInfo.Proxy == null || !ReferenceEquals(_targetInfo.Proxy?.Target, obj1))
+                        {
+                            _targetInfo.Proxy?.OnCompleted();
+                            _targetInfo.Proxy = new SubscriberProxy(obj1);
+                        }
+                    }
+                    var holder = value as ExceptionHolder;
+                    if (holder != null)
+                        _targetInfo.Proxy.OnError(holder.Exception);
+                    else
+                        _targetInfo.Proxy.OnNext(value);
+
+                    return;
+                }
+
+                if (!_targetInfo.IsDependencyObject)
+                {
+                    stage = Target.Contains("(") ? BindingIssueKind.MethodTargetThrew : BindingIssueKind.SetterThrew;
+                    var initialAccessor = _dataContextParams.GetDataContext(_dataContextParams.GetDataContextTarget(target));
+                    _treeHelper.SetViewModelProperty(Target, initialAccessor, value);
+                    return;
+                }
+
+                var obj = _targetInfo.TargetObj;
+                var property = _targetInfo.TargetObjProperty;
+                if (obj == null)
+                {
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.AncestorNotFound, detail: $"no control in Target '{Target}'", target: target, value: value, binding: Description);
+                    return;
+                }
+                else if (property == null)
+                {
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.PathNotFound, detail: $"no property in Target '{Target}'", target: target, value: value, binding: Description);
+                    return;
+                }
+                stage = BindingIssueKind.TargetRefusedValue;
+                obj.SetValue(property, value);
+            }
+            catch (Exception ex)
+            {
+                if (BindingLog.IsOn) BindingLog.Report(stage, ex, $"Target '{Target}'", target, value, binding: Description);
+            }
+            finally
+            {
+                _updatingTarget = false;
             }
         }
 
