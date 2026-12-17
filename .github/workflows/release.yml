@@ -4,7 +4,8 @@ name: release
 # FastBindings.WPF_45), all with one version: the highest stable version on nuget.org (or tag vX.Y.Z)
 # bumped by the part chosen. Builds and tests everything, packs, checks what each package holds, and keeps the packages as
 # the run's artifact. With "publish" ticked it also tags the commit vX.Y.Z, makes a GitHub release with the packages and,
-# when the repository has a NUGET_API_KEY secret, pushes them to nuget.org.
+# starts the nuget workflow (nuget.yml: Trusted Publishing, no API key) to push them to nuget.org, then publishes
+# docs/wiki as the wiki.
 #
 # Run it from the Actions tab (Run workflow) on the default branch. A push that changes this file, its scripts or a project or nuspec file runs it as a dry run
 # (patch, nothing published), so the workflow can be tried on a branch.
@@ -26,6 +27,7 @@ on:
 
 permissions:
   contents: write   # the tag and the release
+  actions: write    # starting the nuget workflow
 
 concurrency:
   group: release
@@ -94,14 +96,20 @@ jobs:
           # the notes: CHANGES.md's "Next release" section
           awk '/^## Next release/{on=1; next} /^## /{if(on) exit} on' CHANGES.md > release-notes.md
           gh release create "v$version" artifacts/packages/*nupkg --title "FastBindings $version" --notes-file release-notes.md
-      - name: push to nuget.org
+      - name: push to nuget.org (the nuget workflow, with Trusted Publishing)
         if: env.PUBLISH == 'true'
         shell: bash
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        # its own run, so that nuget.org trusts one workflow file (nuget.yml) and no API key is stored here
         run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "no NUGET_API_KEY secret: the packages are on the GitHub release only" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          dotnet nuget push "artifacts/packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/nuget.yml/dispatches" \
+            -f ref="$GITHUB_REF_NAME" -f "inputs[tag]=v${{ steps.version.outputs.version }}"
+          echo "nuget.org: started the nuget workflow for v${{ steps.version.outputs.version }} (Actions → nuget)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: the wiki (docs/wiki)
+        if: env.PUBLISH == 'true'
+        continue-on-error: true   # the packages are out by now: a wiki that refuses the push must not fail the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
+        run: scripts/publish-wiki.sh "FastBindings ${{ steps.version.outputs.version }}"

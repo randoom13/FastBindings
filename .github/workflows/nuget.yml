@@ -1,0 +1,58 @@
+name: nuget
+
+# Pushes the packages of a GitHub release (vX.Y.Z) to nuget.org with Trusted Publishing: no API key is stored, the
+# NuGet/login action trades this run's GitHub OIDC token for a NuGet key that lasts an hour. It builds nothing: the
+# packages are the release's own .nupkg and .snupkg files. The release workflow starts it once it has made the release;
+# run it from the Actions tab for a release made before (v1.2.0 was made without pushing).
+#
+# Once, on nuget.org (the account that owns the four FastBindings packages): Account → Trusted Publishing → add a policy
+# for this repository (owner randoom13, repository FastBindings) and workflow file nuget.yml. Then here: Settings →
+# Secrets and variables → Actions → Variables → NUGET_USER = that nuget.org account's user name.
+# A version already on nuget.org is skipped, so running it twice does no harm.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the release whose packages to push (vX.Y.Z)
+        required: true
+        default: v1.2.0
+
+permissions:
+  contents: read   # the release's files
+  id-token: write  # the OIDC token Trusted Publishing trades for a NuGet key
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: NUGET_USER is set
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          if [ -z "$NUGET_USER" ]; then
+            echo "::error::no NUGET_USER variable: Settings → Secrets and variables → Actions → Variables, the nuget.org user name (see the top of nuget.yml)"
+            exit 1
+          fi
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: the release's packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.nupkg' --pattern '*.snupkg' --dir packages
+          ls -l packages
+          ls packages/*.nupkg > /dev/null
+      - name: NuGet login (Trusted Publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: push to nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          # each .snupkg next to its .nupkg goes to nuget.org's symbol server with it
+          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          echo "pushed $(ls packages/*.nupkg | xargs -n1 basename | paste -sd ' ') to nuget.org" | tee -a "$GITHUB_STEP_SUMMARY"
