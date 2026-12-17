@@ -1,22 +1,25 @@
 <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:f="clr-namespace:FastBindings;assembly=FastBinding.Net4.5" x:Class="FastBindings.Tests.Views.Mapped">
   <UserControl.Resources>
-    <f:ValueItemArrayExtension x:Key="Shown">
-      <f:ValueItemArrayExtension.Items>
-        <f:ValueItem Keys="on" Value="switched on" />
-        <f:ValueItem Keys="{x:Null}" Value="nothing" />
-      </f:ValueItemArrayExtension.Items>
-    </f:ValueItemArrayExtension>
-    <f:ValueItemArrayExtension x:Key="Up">
-      <f:ValueItemArrayExtension.Items>
-        <f:ValueItem Keys="on" Value="ON" />
-      </f:ValueItemArrayExtension.Items>
-    </f:ValueItemArrayExtension>
-    <f:ValueItemArrayExtension x:Key="Down">
-      <f:ValueItemArrayExtension.Items>
-        <f:ValueItem Keys="ON" Value="on" />
-      </f:ValueItemArrayExtension.Items>
-    </f:ValueItemArrayExtension>
+    <!-- explicit: WPF takes a markup extension written first under Resources as the whole Resources value -->
+    <ResourceDictionary>
+      <f:ValueItemArrayExtension x:Key="Shown">
+        <f:ValueItemArrayExtension.Items>
+          <f:ValueItem Keys="on" Value="switched on" />
+          <f:ValueItem Keys="{x:Null}" Value="nothing" />
+        </f:ValueItemArrayExtension.Items>
+      </f:ValueItemArrayExtension>
+      <f:ValueItemArrayExtension x:Key="Up">
+        <f:ValueItemArrayExtension.Items>
+          <f:ValueItem Keys="on" Value="ON" />
+        </f:ValueItemArrayExtension.Items>
+      </f:ValueItemArrayExtension>
+      <f:ValueItemArrayExtension x:Key="Down">
+        <f:ValueItemArrayExtension.Items>
+          <f:ValueItem Keys="ON" Value="on" />
+        </f:ValueItemArrayExtension.Items>
+      </f:ValueItemArrayExtension>
+    </ResourceDictionary>
   </UserControl.Resources>
   <StackPanel>
     <TextBlock x:Name="Text" Text="{f:CommonBinding A, Values={StaticResource Shown}}" />
