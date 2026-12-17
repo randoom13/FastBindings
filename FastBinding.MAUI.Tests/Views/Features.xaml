@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:f="clr-namespace:FastBindings;assembly=FastBinding.MAUI" xmlns:t="clr-namespace:FastBindings.Tests" x:Class="FastBindings.Tests.Views.Features">
+  <!-- one element per feature of the bindings, old and new; FeatureTests checks each -->
+  <ContentView.Resources>
+    <t:PrefixConverter x:Key="Prefix" />
+    <f:ValueItemArrayExtension x:Key="Shown">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="on" Value="switched on" />
+        <f:ValueItem Keys="{x:Null}" Value="nothing" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Up">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="on" Value="ON" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Down">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="ON" Value="on" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Loud">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="ON" Value="loud" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="OnOff">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="True" Value="yes" />
+        <f:ValueItem Keys="False" Value="no" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Live">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="on" Value="first" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+  </ContentView.Resources>
+  <VerticalStackLayout>
+    <!-- features of 1.1.3 -->
+    <Label x:Name="Joined" Text="{f:CommonBinding 'A;B', ConverterName=Join}" />
+    <Label x:Name="Prefixed" Text="{f:CommonBinding A, Converter={StaticResource Prefix}}" />
+    <Label x:Name="Once" Text="{f:CommonBinding A, Mode=OneTime}" />
+    <Entry x:Name="ToSource" Text="{f:CommonBinding Typed, Mode=OneWayToSource}" />
+    <Label x:Name="Gated" Text="{f:CommonBinding A, NotificationName=Gate}" />
+    <Entry x:Name="Source" Text="from the box" />
+    <Label x:Name="Mirror" Text="{f:CommonBinding '$[[Source].Text]'}" />
+    <ContentView><Entry x:Name="Wrapped" Text="wrapped" /></ContentView>
+    <Label x:Name="MirrorWrapped" Text="{f:CommonBinding '$[[Wrapped].Text]'}" />
+    <Label x:Name="Later" Text="{f:AsyncCommonBinding Later}" />
+    <Label x:Name="Called">
+      <f:AttachedOneWayBindings.Collections>
+        <f:OneWayBindingCollection>
+          <f:OneWayCommonBinding Sources="A" Target="Note(" />
+        </f:OneWayBindingCollection>
+      </f:AttachedOneWayBindings.Collections>
+    </Label>
+    <!-- Values, BackValues, TargetNullValue and FallbackValue -->
+    <Label x:Name="AfterConverter" Text="{f:CommonBinding A, ConverterName=Upper, Values={StaticResource Loud}}" />
+    <Label x:Name="NullRowMissing" Text="{f:CommonBinding Maybe, Values={StaticResource Up}, TargetNullValue=none}" />
+    <Label x:Name="BoolKeys" Text="{f:CommonBinding V, Values={StaticResource OnOff}}" />
+    <Label x:Name="LiveTable" Text="{f:CommonBinding A, Values={StaticResource Live}}" />
+    <Label x:Name="AsyncMapped" Text="{f:AsyncCommonBinding A, Values={StaticResource Shown}}" />
+    <Entry x:Name="BackToSource" Text="{f:CommonBinding Typed2, Mode=OneWayToSource, BackValues={StaticResource Down}}" />
+    <Label x:Name="OneWayMapped">
+      <f:AttachedOneWayBindings.Collections>
+        <f:OneWayBindingCollection>
+          <f:OneWayCommonBinding Sources="A" Target="$[[this].Text]" Values="{StaticResource Shown}" />
+        </f:OneWayBindingCollection>
+      </f:AttachedOneWayBindings.Collections>
+    </Label>
+    <Label x:Name="Falls" Text="{f:CommonBinding Throwing, FallbackValue=fell, Values={StaticResource Shown}}" />
+  </VerticalStackLayout>
+</ContentView>

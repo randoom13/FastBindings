@@ -11,8 +11,12 @@ namespace FastBindings
             if (!Has || val == null)
                 return _nullValues;
             
-            var result = _vals!.TryGetValue(val, out object? obj) ? obj : val;
-            return result;
+            if (_vals!.TryGetValue(val, out object? obj))
+                return obj;
+            // a key written as text in XAML ("True", "2") matches a value of another type by its invariant text
+            if (!(val is string) && _vals.TryGetValue(System.Convert.ToString(val, System.Globalization.CultureInfo.InvariantCulture) ?? "", out obj))
+                return obj;
+            return val;
         }
 
         // read for every value, so kept rather than asked of the collection each time

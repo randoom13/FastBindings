@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Checks the packages scripts/pack.sh made: each of the four is there with the version asked for and holds the libraries it
-should.
+should and its readme.
 
 Usage: check-packages.py FOLDER VERSION [--maui-core-only]
 """
@@ -30,6 +30,12 @@ for package, files in expected.items():
                 if not any(re.fullmatch(f.replace(".", r"\.").replace("*", "[^/]*"), n) for n in names)]
     if stated != version:
         problems.append(f"version {stated}")
+    # each package shows its readme on nuget.org: named in the nuspec and in the package (MAUI's had none)
+    readme = re.search(r"<readme>([^<]+)</readme>", nuspec)
+    if not readme:
+        problems.append("no readme in the nuspec")
+    elif readme.group(1).replace("\\", "/") not in names:
+        problems.append(f"no {readme.group(1)}")
     print(f"{'ok' if not problems else 'FAIL':8} {path.name}: {', '.join(libs)}" + (f"  — {'; '.join(problems)}" if problems else ""))
     failures += bool(problems)
 sys.exit(1 if failures else 0)
