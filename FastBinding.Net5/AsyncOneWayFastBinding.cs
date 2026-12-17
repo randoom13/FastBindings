@@ -11,15 +11,15 @@ namespace FastBindings
     {
         public AsyncOneWayFastBinding()
         {
+            _updateManager = new AsyncOneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
         }
 
-        public AsyncOneWayFastBinding(string target)
+        public AsyncOneWayFastBinding(string target):this()
         {
             Target = target;
         }
 
-        private readonly AsyncOneWayBindingUpdateManager<IPropertyAccessor> _updateManager =
-    new AsyncOneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
+        private readonly AsyncOneWayBindingUpdateManager<IPropertyAccessor> _updateManager;
 
         public string Target
         {
@@ -75,19 +75,6 @@ namespace FastBindings
             set => _updateManager.ConverterName = value;
         }
 
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
 
         [DefaultValue(null)]
         public IValueConverterBase? Converter
@@ -95,9 +82,6 @@ namespace FastBindings
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
-
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
 
         public override object? ProvideValue(IServiceProvider serviceProvider)
         {

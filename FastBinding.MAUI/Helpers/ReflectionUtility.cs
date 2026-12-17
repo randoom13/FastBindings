@@ -32,6 +32,19 @@ namespace FastBindings.Helpers
                 if (objinside == null)
                     throw new ArgumentException(nameof(objinside));
 
+
+                while (true) 
+                {
+                    var elem = objinside as Element;
+                    if (elem == null)
+                        return BindableProperty.UnsetValue;
+
+                    if (elem.Parent == obj)
+                        break;
+
+                    objinside = elem.Parent;
+                }
+
                 var properties = obj.GetType().GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.FlattenHierarchy).ToList();
                 var filter = properties.Select(it => it.GetValue(obj)).OfType<BindableProperty>()
                     .FirstOrDefault(it => obj.IsSet(it) && obj.GetValue(it) == objinside);
@@ -43,20 +56,6 @@ namespace FastBindings.Helpers
                 System.Diagnostics.Debug.Write(ex);
                 System.Diagnostics.Debug.Write(ex.StackTrace);
                 return BindableProperty.UnsetValue;
-            }
-        }
-
-        public static bool IsValidTypeEx(Type? type, Type? expectingType)
-        {
-
-            if (type == null)
-            {
-                // check on nullable type
-                return expectingType == null || (expectingType.IsClass || Nullable.GetUnderlyingType(expectingType) != null);
-            }
-            else
-            {
-                return type == expectingType || expectingType?.IsAssignableFrom(type) == true;
             }
         }
 

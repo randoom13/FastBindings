@@ -6,10 +6,14 @@ using FastBindings.BindingManagers;
 namespace FastBindings
 {
     [ContentProperty(nameof(Sources))]
-    public class AsyncFastBinding : BaseBinding
+    public sealed class AsyncFastBinding : BaseBinding
     {
-        private readonly AsyncBindingUpdateManager<IPropertyAccessor> _updateManager =
-    new AsyncBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
+        private readonly AsyncBindingUpdateManager<IPropertyAccessor> _updateManager;
+
+        public AsyncFastBinding()
+        {
+            _updateManager = new AsyncBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
+        }
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -67,20 +71,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -106,7 +96,7 @@ namespace FastBindings
             if (element != null)
             {
                 element.Loaded -= OnTargetLoaded;
-                _updateManager.Initialize(this,CacheStrategy);
+                _updateManager.Initialize(this, CacheStrategy);
             }
         }
     }

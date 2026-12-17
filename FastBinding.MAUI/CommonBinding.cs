@@ -3,12 +3,95 @@ using FastBindings.Helpers;
 using FastBindings.Interfaces;
 using System.ComponentModel;
 using System.Reflection;
+
 namespace FastBindings
 {
+    public sealed class BindingValueArg
+    {
+        public object? CalculateValue(object? val)
+        {
+            if (val is ExceptionHolder)
+            {
+                return FallBackValue ?? val;
+            }
+            if (_forwardHolder.Has)
+            {
+                return _forwardHolder.CalculateValue(val);
+            }
+
+            return val ?? TargetNullValue;
+        }
+
+        public object? TargetNullValue { get; set; }
+        public object? FallBackValue { get; set; }
+        private ValuesHolder _forwardHolder = new ValuesHolder();
+        private ValuesHolder _backHolder = new ValuesHolder();
+
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _forwardHolder.Values;
+            set
+            {
+                _forwardHolder.Values = value;
+            }
+        }
+
+        public IEnumerable<ValueItem>? BackValues
+        {
+            get => _backHolder.Values;
+            set
+            {
+                _backHolder.Values = value;
+            }
+        }
+
+        public object? CalculateBackValue(object? val)
+        {
+            return _forwardHolder.Has ? _forwardHolder.CalculateValue(val) : val;
+        }
+    }
+
     public abstract class BaseBinding : IMarkupExtension
     {
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
         [DefaultValue(CacheStrategy.None)]
         public CacheStrategy CacheStrategy { get; set; }
+
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set
+            {
+                _arg.Values = value;
+            }
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? BackValues
+        {
+            get => _arg.BackValues;
+            set
+            {
+                _arg.BackValues = value;
+            }
+        }
 
         private static VisualElement? FastCalculateParent(IProvideValueTarget? valueTarget)
         {
@@ -43,9 +126,9 @@ namespace FastBindings
             var visualElement = targetObject as VisualElement;
             var anchor = (BindableObject?)null;
 
-            if (visualElement == null) 
+            if (visualElement == null)
             {
-                // dirty and hack way to get info
+                // A quick and dirty hack to immediately obtain the relevant information
                 visualElement = FastCalculateParent(valueTarget);
                 anchor = visualElement;
             }
@@ -53,10 +136,11 @@ namespace FastBindings
             {
                 var rootProvider = serviceProvider.GetService(typeof(IRootObjectProvider)) as IRootObjectProvider;
                 visualElement = rootProvider?.RootObject as VisualElement;
+                // After the control is loaded, we can freely calculate the relevant information.
                 if (visualElement != null)
                 {
                     EventHandler? loaded = null;
-                    loaded +=(top,_) => 
+                    loaded += (top, _) =>
                     {
                         if (loaded == null)
                             return;
@@ -94,8 +178,11 @@ namespace FastBindings
     [ContentProperty(nameof(Sources))]
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager
-            = new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
+        public CommonBinding()
+        {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
+        }
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -153,20 +240,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -175,10 +248,7 @@ namespace FastBindings
 
         public override object? ProvideValue(IServiceProvider serviceProvider)
         {
-            if (string.IsNullOrEmpty(Sources))
-                return BindableProperty.UnsetValue;
-
-            return base.ProvideValue(serviceProvider);
+            return string.IsNullOrEmpty(Sources) ? BindableProperty.UnsetValue : base.ProvideValue(serviceProvider);
         }
 
         internal override void ApplyTargets(BindableObject targetObject, BindableProperty targetProperty,

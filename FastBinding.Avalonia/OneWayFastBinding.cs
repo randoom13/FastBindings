@@ -9,12 +9,7 @@ namespace FastBindings
 {
     public class OneWayFastBinding : BaseOneWayBinding
     {
-        private readonly OneWayBindingUpdateManager<IPropertyAccessor> _updateManager =
-            new OneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
-
-        public OneWayFastBinding()
-        {
-        }
+        private readonly OneWayBindingUpdateManager<IPropertyAccessor> _updateManager;
 
         public string Sources
         {
@@ -70,21 +65,6 @@ namespace FastBindings
             set => _updateManager.ConverterName = value;
         }
 
-
-        [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
         [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
@@ -92,7 +72,12 @@ namespace FastBindings
             set => _updateManager.Converter = value;
         }
 
-        public OneWayFastBinding(string sources)
+        public OneWayFastBinding()
+        {
+            _updateManager = new OneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
+        }
+
+        public OneWayFastBinding(string sources) : this()
         {
             Sources = sources?.Trim() ?? string.Empty;
         }
@@ -105,9 +90,6 @@ namespace FastBindings
             }
             control.Loaded += OnTargetLoaded;
         }
-
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
 
         private void OnTargetLoaded(object? sender, EventArgs? args)
         {

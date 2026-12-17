@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using AvaloniaExample.ViewModels;
 using System;
+using Avalonia.Collections;
 
 namespace AvaloniaExample.Views
 {

@@ -55,6 +55,7 @@
     <Reference Include="PresentationFramework" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AsyncCommonBinding.cs" />
     <Compile Include="AsyncFastBinding.cs" />
     <Compile Include="BaseBinding.cs" />
     <Compile Include="BindingManagers\AsyncBindingUpdateManager.cs" />
@@ -104,6 +105,8 @@
     <Compile Include="StateManagerObjects\WeakEventHandler.cs" />
     <Compile Include="StateManagerObjects\WeakEventPublisher.cs" />
     <Compile Include="BindingManagers\TargetInfo.cs" />
+    <Compile Include="ValueItem.cs" />
+    <Compile Include="ValuesHolder.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="FastBindings.WPF_45.nuspec" />

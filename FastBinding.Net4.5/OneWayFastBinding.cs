@@ -11,15 +11,15 @@ namespace FastBindings
     {
         public OneWayFastBinding()
         {
+            _updateManager = new OneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
         }
 
-        public OneWayFastBinding(string target)
+        public OneWayFastBinding(string target) : this()
         {
             Target = target;
         }
 
-        private readonly OneWayBindingUpdateManager<IPropertyAccessor> _updateManager =
-    new OneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
+        private readonly OneWayBindingUpdateManager<IPropertyAccessor> _updateManager;
 
         public string Target
         {
@@ -76,28 +76,12 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
 
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
 
         public override object ProvideValue(IServiceProvider serviceProvider)
         {
@@ -109,12 +93,12 @@ namespace FastBindings
             VisualTreeHelperEx.SubscribeLoaded(element, OnTargetLoaded);
         }
 
-        private void OnTargetLoaded(object sender, EventArgs args)
+        private void OnTargetLoaded(object? sender, EventArgs? args)
         {
             var element = sender as DependencyObject;
             if (VisualTreeHelperEx.UnSubscribeLoaded(element, OnTargetLoaded))
             {
-                _updateManager.Initialize(element, CacheStrategy);
+                _updateManager.Initialize(element!, CacheStrategy);
             }
         }
     }

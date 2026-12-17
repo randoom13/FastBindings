@@ -1,17 +1,16 @@
-﻿using FastBindings.Helpers;
+﻿using FastBindings.BindingManagers;
+using FastBindings.Helpers;
 using FastBindings.Interfaces;
 using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Markup;
-using FastBindings.BindingManagers;
 
 namespace FastBindings
 {
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager = 
-            new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
 
         [DefaultValue(null)]
         public string NotificationPath
@@ -20,7 +19,7 @@ namespace FastBindings
             set => _updateManager.NotificationPath = value;
         }
 
-       [DefaultValue(null)]
+        [DefaultValue(null)]
         public string NotificationName
         {
             get => _updateManager.NotificationName;
@@ -69,31 +68,20 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
 
+        // Constructor
         public CommonBinding()
         {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
-        public CommonBinding(string sources)
+        // Constructor with parameter
+        public CommonBinding(string sources):this()
         {
             Sources = sources;
         }
@@ -121,7 +109,7 @@ namespace FastBindings
             return _updateManager.GetDefaultValue(targetProperty);
         }
 
-        internal override void OnLoaded(DependencyObject targetObject, DependencyProperty targetProperty,
+        internal override void LazyInitialization(DependencyObject targetObject, DependencyProperty targetProperty,
     DependencyObject dataContextObj)
         {
             _updateManager.InitializeAndRefresh(targetObject, targetProperty, CacheStrategy, dataContextObj);

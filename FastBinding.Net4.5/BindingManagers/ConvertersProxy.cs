@@ -1,7 +1,7 @@
-﻿using System;
-using System.Threading.Tasks;
+﻿using FastBindings.Helpers;
 using FastBindings.Interfaces;
-using FastBindings.Helpers;
+using System;
+using System.Threading.Tasks;
 
 namespace FastBindings.BindingManagers
 {

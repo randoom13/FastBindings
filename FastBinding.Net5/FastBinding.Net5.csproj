@@ -24,6 +24,9 @@
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile> <!-- Specify the license file name -->
   </PropertyGroup>
   <ItemGroup>
+    <None Remove="OneWayCommonBinding.cs~RF43ad3616.TMP" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="..\FastBinding.Avalonia\ReadMe.md">
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>

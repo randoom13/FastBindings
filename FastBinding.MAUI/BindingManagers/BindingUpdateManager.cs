@@ -1,28 +1,26 @@
-﻿using System.ComponentModel;
-using FastBindings.StateManagerObjects;
+﻿using FastBindings.Helpers;
 using FastBindings.Interfaces;
-using FastBindings.Helpers;
-using Microsoft.Maui.Platform;
-using Microsoft.Maui.Controls.Platform;
-using System.Reflection;
+using FastBindings.StateManagerObjects;
+using System.ComponentModel;
 
 namespace FastBindings.BindingManagers
 {
-    internal class BindingUpdateManager<T>
+    internal abstract class BaseBindingUpdateManager<T, TFilter> where TFilter : IBaseNotificationFilter
     {
-        public BindingUpdateManager(IViewModelTreeHelper<T> treeHelper)
+        public BaseBindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg bindingArgs)
         {
             _treeHelper = treeHelper;
             _convertersProxy = new ConvertersProxy<T>(_treeHelper);
-            _notificationProxy = new NotificationProxy<INotificationFilter, T>(_treeHelper);
+            _notificationProxy = new NotificationProxy<TFilter, T>(_treeHelper);
+            _bindingArgs = bindingArgs;
         }
-        private readonly IViewModelTreeHelper<T> _treeHelper;
-
-        private ISourceStateManager[] _sourceStateManagers = new ISourceStateManager[0];
-        private readonly ConvertersProxy<T> _convertersProxy;
-        private readonly NotificationProxy<INotificationFilter, T> _notificationProxy;
-        private readonly WeakReference _targetPropertyRef = new WeakReference(null);
-        private readonly WeakReference _targetObjectRef = new WeakReference(null);
+        protected readonly IViewModelTreeHelper<T> _treeHelper;
+        protected readonly BindingValueArg _bindingArgs;
+        protected ISourceStateManager[] _sourceStateManagers = new ISourceStateManager[0];
+        protected readonly ConvertersProxy<T> _convertersProxy;
+        protected readonly NotificationProxy<TFilter, T> _notificationProxy;
+        protected readonly WeakReference _targetPropertyRef = new WeakReference(null);
+        protected readonly WeakReference _targetObjectRef = new WeakReference(null);
 
         public string Sources { get; set; } = string.Empty;
 
@@ -38,7 +36,7 @@ namespace FastBindings.BindingManagers
             set => _notificationProxy.NotificationName = value;
         }
 
-        public INotificationFilter? Notification
+        public TFilter? Notification
         {
             get => _notificationProxy.Notification;
             set => _notificationProxy.Notification = value;
@@ -68,17 +66,12 @@ namespace FastBindings.BindingManagers
             set => _convertersProxy.Converter = value;
         }
 
-        public object? TargetNullValue { get; set; }
-
-        public object? FallBackValue { get; set; }
-
-
-        private bool _updatingTarget = false;
-        private bool _updatingSource = false;
+        protected bool _updatingTarget = false;
+        protected bool _updatingSource = false;
 
         public BindingMode Mode { get; set; }
 
-        private DataContextParams _dataContextParams = new DataContextParams();
+        protected DataContextParams _dataContextParams = new DataContextParams();
 
         public void ApplyTargets(BindableObject targetObject, BindableProperty targetProperty, BindableObject? anchorObject)
         {
@@ -86,7 +79,88 @@ namespace FastBindings.BindingManagers
             _targetPropertyRef.Target = targetProperty;
             _dataContextParams.AnchorObject = anchorObject;
         }
+        protected bool CanTrackViewModelChanges =>
+            Mode == BindingMode.Default || Mode == BindingMode.OneWay
+            || Mode == BindingMode.TwoWay;
 
+        protected bool CanTrackTargetChanges =>
+            CanTrackOnlyTargetChanges || Mode == BindingMode.TwoWay;
+
+        protected bool CanTrackOnlyTargetChanges =>
+            Mode == BindingMode.OneWayToSource;
+
+        protected static bool CanUpdateTarget(object? value)
+            => !(value is ExceptionHolder);
+
+        protected static bool CanUpdateTarget(BindableProperty property, object? value)
+            => CanUpdateTarget(value) && ReflectionUtility.IsValidType(value, property.ReturnType);
+
+        protected object? _bindableProperty;
+        protected void UpdateTarget(BindableObject target, BindableProperty property, object? value)
+        {
+            _updatingTarget = true;
+            try
+            {
+                target.SetValue(property, value);
+                var anchorObj = _dataContextParams.AnchorObject;
+                if (anchorObj == null)
+                    return;
+
+                _bindableProperty = _bindableProperty ?? ReflectionUtility.FindBindableProperty(anchorObj, target);
+                var prop = _bindableProperty as BindableProperty;
+                if (prop != null)
+                {
+                    // Force to recreate ui part
+                    var oldValue = anchorObj.GetValue(prop);
+                    anchorObj.SetValue(prop, prop.DefaultValue);
+                    anchorObj.SetValue(prop, oldValue);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to update for {target}.{property}");
+                System.Diagnostics.Debug.Write(ex);
+                System.Diagnostics.Debug.Write(ex.StackTrace);
+            }
+            finally
+            {
+                _updatingTarget = false;
+            }
+        }
+
+        protected void UpdateSource(params object?[] values)
+        {
+            _updatingSource = true;
+            for (int index = 0; index < _sourceStateManagers.Length; index++)
+            {
+                var manager = _sourceStateManagers[index];
+                try
+                {
+
+                    var value = _bindingArgs.CalculateBackValue(values.ElementAtOrDefault(index));
+                    manager.SetSourceProperty(value);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to set source property");
+                    System.Diagnostics.Debug.Write(ex);
+                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                }
+                finally
+                {
+                    _updatingSource = false;
+                }
+            }
+        }
+    }
+
+    internal class BindingUpdateManager<T> : BaseBindingUpdateManager<T, INotificationFilter>
+    {
+        public BindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg bindingArgs): 
+            base(treeHelper, bindingArgs)
+        { 
+        }
+ 
         public void Initialize(CacheStrategy cacheStrategy)
         {
             var targetObject = _targetObjectRef.Target as BindableObject;
@@ -132,7 +206,7 @@ namespace FastBindings.BindingManagers
             }
             if (dataContext == null)
             {
-                UpdateTarget(initialTarget, targetProperty, TargetNullValue);
+                UpdateTarget(initialTarget, targetProperty, _bindingArgs.TargetNullValue);
                 return;
             }
 
@@ -159,17 +233,9 @@ namespace FastBindings.BindingManagers
                     value = new ExceptionHolder(ex);
                 }
             }
-            value = CalculateValue(value);
+            value = _bindingArgs.CalculateValue(value);
             if (CanUpdateTarget(value))
                 UpdateTarget(initialTarget, targetProperty, value);
-        }
-
-        private object? CalculateValue(object? val)
-        {
-            if (!(val is ExceptionHolder))
-                return val ?? TargetNullValue;
-
-            return FallBackValue ?? val;
         }
 
         private void OnViewModelValueUpdated(object? sender, object value)
@@ -218,7 +284,7 @@ namespace FastBindings.BindingManagers
                 var args = new ConverterArgs(values, property.ReturnType);
                 try
                 {
-                    value = converterFunc(args) ?? TargetNullValue;
+                    value = converterFunc(args) ?? _bindingArgs.TargetNullValue;
                 }
                 catch (Exception ex)
                 {
@@ -229,7 +295,7 @@ namespace FastBindings.BindingManagers
                 }
             }
 
-            value = CalculateValue(value);
+            value = _bindingArgs.CalculateValue(value);
             if (!CanUpdateTarget(property, value))
             {
                 return;
@@ -313,7 +379,7 @@ namespace FastBindings.BindingManagers
                     value = new ExceptionHolder(ex);
                 }
             }
-            value = CalculateValue(value);
+            value = _bindingArgs.CalculateValue(value);
             if (CanUpdateTarget(property, value))
             {
                 var ars = NotificationArgs.CreateFromTarget(sender, value);
@@ -331,54 +397,6 @@ namespace FastBindings.BindingManagers
                 }
             }
 
-        }
-
-        private bool CanTrackViewModelChanges =>
-            Mode == BindingMode.Default || Mode == BindingMode.OneWay
-            || Mode == BindingMode.TwoWay;
-
-        private bool CanTrackTargetChanges =>
-            CanTrackOnlyTargetChanges || Mode == BindingMode.TwoWay;
-
-        private bool CanTrackOnlyTargetChanges =>
-            Mode == BindingMode.OneWayToSource;
-
-        private static bool CanUpdateTarget(object? value)
-            => !(value is ExceptionHolder);
-
-        private static bool CanUpdateTarget(BindableProperty property, object? value)
-            => CanUpdateTarget(value) && ReflectionUtility.IsValidType(value, property.ReturnType);
-
-
-        private object? _bindableProperty;
-        private void UpdateTarget(BindableObject target, BindableProperty property, object? value)
-        {
-            _updatingTarget = true;
-            try
-            {
-                target.SetValue(property, value);
-                var temp = _dataContextParams.AnchorObject;
-                if (temp == null)
-                    return;
-
-                _bindableProperty = _bindableProperty ?? ReflectionUtility.FindBindableProperty(temp,target);
-                var prop = _bindableProperty as BindableProperty;
-                if (prop != null)
-                {
-                    temp.SetValue(prop, prop.DefaultValue);
-                    temp.SetValue(prop, target);
-                }                
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to update for {target}.{property}");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
-            }
-            finally
-            {
-                _updatingTarget = false;
-            }
         }
 
         private void OnDependencyPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -424,29 +442,6 @@ namespace FastBindings.BindingManagers
         {
             _notificationProxy.FindNotification(dataContext)?.Notify(args);
             return !args.Handled;
-        }
-
-        private void UpdateSource(params object?[] values)
-        {
-            _updatingSource = true;
-            for (int index = 0; index < _sourceStateManagers.Length; index++)
-            {
-                var manager = _sourceStateManagers[index];
-                try
-                {
-                    manager.SetSourceProperty(values.ElementAtOrDefault(index));
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to set source property");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
-                }
-                finally
-                {
-                    _updatingSource = false;
-                }
-            }
         }
     }
 }

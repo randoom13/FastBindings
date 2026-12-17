@@ -6,6 +6,7 @@ using FastBindings.BindingManagers;
 using FastBindings.Helpers;
 using FastBindings.Interfaces;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 
@@ -13,6 +14,43 @@ namespace FastBindings
 {
     public abstract class BaseBinding : AvaloniaObject
     {
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set
+            {
+                _arg.Values = value;
+            }
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? BackValues
+        {
+            get => _arg.BackValues;
+            set
+            {
+                _arg.BackValues = value;
+            }
+        }
+
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
         [DefaultValue(CacheStrategy.None)]
         public CacheStrategy CacheStrategy { get; set; }
 
@@ -56,8 +94,7 @@ namespace FastBindings
 
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager
-            = new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -114,19 +151,6 @@ namespace FastBindings
             set => _updateManager.Mode = value;
         }
 
-        [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
 
         [DefaultValue(null)]
         public IValueConverterBase? Converter
@@ -135,18 +159,15 @@ namespace FastBindings
             set => _updateManager.Converter = value;
         }
 
-
-        // Constructor
         public CommonBinding()
         {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
-        // Constructor with parameter
-        public CommonBinding(string sources)
+        public CommonBinding(string sources) : this()
         {
             Sources = sources?.Trim() ?? string.Empty;
         }
-
 
         public override object? ProvideValue(IServiceProvider serviceProvider)
         {
