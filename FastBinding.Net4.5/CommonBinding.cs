@@ -12,8 +12,7 @@ namespace FastBindings
   
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager
-           = new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -70,18 +69,6 @@ namespace FastBindings
             set => _updateManager.Mode = value;
         }
 
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-        [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
 
         [DefaultValue(null)]
         public IValueConverterBase? Converter
@@ -93,10 +80,11 @@ namespace FastBindings
         // Constructor
         public CommonBinding()
         {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
         // Constructor with parameter
-        public CommonBinding(string sources)
+        public CommonBinding(string sources) : this()
         {
             Sources = sources;
         }
@@ -115,6 +103,7 @@ namespace FastBindings
 
             if (targetObject == null)
                 return DependencyProperty.UnsetValue;
+            _updateManager.Description = Diagnostics.BindingDescriptions.For(this, targetObject.GetType().Name, targetProperty.Name, serviceProvider);
 
             if (_updateManager.CanSubscribeOnDataContext(targetObject))
             {

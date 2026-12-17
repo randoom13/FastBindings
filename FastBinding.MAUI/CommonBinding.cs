@@ -8,10 +8,43 @@ namespace FastBindings
 {
     public abstract class BaseBinding : IMarkupExtension
     {
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set => _arg.Values = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? BackValues
+        {
+            get => _arg.BackValues;
+            set => _arg.BackValues = value;
+        }
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
         [DefaultValue(CacheStrategy.None)]
         public CacheStrategy CacheStrategy { get; set; }
 
-        private static VisualElement? FastCalculateParent(IProvideValueTarget? valueTarget)
+        /// <summary>What this binding reports its problems as; null while no logger is set (see <see cref="FastBindingsDiagnostics.Logger"/>).</summary>
+        internal Diagnostics.BindingDescription? Description;
+
+        private static VisualElement? FastCalculateParent(IProvideValueTarget? valueTarget, BindableObject target, Diagnostics.BindingDescription? binding)
         {
             try
             {
@@ -21,9 +54,8 @@ namespace FastBindings
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.Write($"[FastBinding] Failed to calculate parent");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
+                if (Diagnostics.BindingLog.IsOn) Diagnostics.BindingLog.Report(Diagnostics.BindingIssueKind.ParentNotFound, ex,
+                    $"the parent of {target.GetType().Name}, read through MAUI's non-public API", target: target, binding: binding);
                 return null;
             }
         }
@@ -39,6 +71,7 @@ namespace FastBindings
             var targetObject = valueTarget?.TargetObject as BindableObject;
             if (targetObject == null)
                 return BindableProperty.UnsetValue;
+            Description = Diagnostics.BindingDescriptions.For(this, targetObject.GetType().Name, targetProperty.PropertyName, serviceProvider);
 
             // Unfortunately, any binding to another dependency object without it does not work.
             var visualElement = targetObject as VisualElement;
@@ -47,7 +80,7 @@ namespace FastBindings
             if (visualElement == null) 
             {
                 // dirty and hack way to get info
-                visualElement = FastCalculateParent(valueTarget);
+                visualElement = FastCalculateParent(valueTarget, targetObject, Description);
                 anchor = visualElement;
             }
             if (visualElement == null)
@@ -185,8 +218,12 @@ namespace FastBindings
     [ContentProperty(nameof(Sources))]
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager
-            = new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
+
+        public CommonBinding()
+        {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
+        }
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -243,19 +280,7 @@ namespace FastBindings
             set => _updateManager.Mode = value;
         }
 
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
 
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
 
         [DefaultValue(null)]
         public IValueConverterBase? Converter
@@ -280,6 +305,7 @@ namespace FastBindings
         internal override void ApplyTargets(BindableObject targetObject, BindableProperty targetProperty,
             BindableObject? anchorObject)
         {
+            _updateManager.Description = Description;
             _updateManager.ApplyTargets(targetObject, targetProperty, anchorObject);
         }
 

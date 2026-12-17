@@ -6,10 +6,14 @@ using System.ComponentModel;
 namespace FastBindings
 {
     [ContentProperty(nameof(Target))]
-    public class OneWayCommonBinding : BaseOneWayBinding, IMarkupExtension
+    public sealed class OneWayCommonBinding : BaseOneWayBinding, IMarkupExtension
     {
-        private readonly OneWayBindingUpdateManager<object> _updateManager =
-    new OneWayBindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly OneWayBindingUpdateManager<object> _updateManager;
+
+        public OneWayCommonBinding() 
+        {
+            _updateManager = new OneWayBindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
+        }
 
         public string Target
         {
@@ -65,19 +69,6 @@ namespace FastBindings
             set => _updateManager.ConverterName = value;
         }
 
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
 
         [DefaultValue(null)]
         public IValueConverterBase? Converter
@@ -86,9 +77,6 @@ namespace FastBindings
             set => _updateManager.Converter = value;
         }
 
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
-
         public object? ProvideValue(IServiceProvider serviceProvider)
         {
             return this;
@@ -96,6 +84,7 @@ namespace FastBindings
 
         internal override void Initialize(BindableObject view)
         {
+            _updateManager.Description = Diagnostics.BindingDescriptions.For(this, view.GetType().Name, "Target=" + Target, null);
             var element = view as VisualElement;
             if (element != null)
             {

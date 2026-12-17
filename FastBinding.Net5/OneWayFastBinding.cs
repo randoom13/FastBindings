@@ -11,15 +11,16 @@ namespace FastBindings
     {
         public OneWayFastBinding()
         {
+            _updateManager =
+    new OneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
         }
 
-        public OneWayFastBinding(string target)
+        public OneWayFastBinding(string target) : this()
         {
             Target = target;
         }
 
-        private readonly OneWayBindingUpdateManager<IPropertyAccessor> _updateManager =
-    new OneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
+        private readonly OneWayBindingUpdateManager<IPropertyAccessor> _updateManager;
 
         public string Target
         {
@@ -76,28 +77,11 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
-
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
 
         public override object? ProvideValue(IServiceProvider serviceProvider)
         {
@@ -106,6 +90,7 @@ namespace FastBindings
 
         internal override void Initialize(DependencyObject element)
         {
+            _updateManager.Description = Diagnostics.BindingDescriptions.For(this, element.GetType().Name, "Target=" + Target, null);
             VisualTreeHelperEx.SubscribeOnLoaded(element, OnTargetLoaded);
         }
 

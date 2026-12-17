@@ -1,27 +1,9 @@
-﻿using System.Diagnostics;
-using System.Reflection;
+﻿using System.Reflection;
 
 namespace FastBindings.Helpers
 {
     internal static class ReflectionUtility
     {
-        private static string GetCallerMethodInfo()
-        {
-            // Get the call stack
-            var stackTrace = new StackTrace();
-
-            // Get the method that called the current method (index 2 is the calling method)
-            var callingMethod = stackTrace.GetFrame(2)?.GetMethod();
-            if (callingMethod != null)
-            {
-                if (callingMethod.DeclaringType != null)
-                    return $"{callingMethod.Name}-{callingMethod.DeclaringType.Name}";
-
-                else return callingMethod.Name;
-            }
-            return "Unknown";
-        }
-
         public static object? FindBindableProperty(BindableObject? obj, BindableObject? objinside)
         {
             try
@@ -32,6 +14,19 @@ namespace FastBindings.Helpers
                 if (objinside == null)
                     throw new ArgumentException(nameof(objinside));
 
+
+                while (true) 
+                {
+                    var elem = objinside as Element;
+                    if (elem == null)
+                        return BindableProperty.UnsetValue;
+
+                    if (elem.Parent == obj)
+                        break;
+
+                    objinside = elem.Parent;
+                }
+
                 var properties = obj.GetType().GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.FlattenHierarchy).ToList();
                 var filter = properties.Select(it => it.GetValue(obj)).OfType<BindableProperty>()
                     .FirstOrDefault(it => obj.IsSet(it) && obj.GetValue(it) == objinside);
@@ -39,24 +34,9 @@ namespace FastBindings.Helpers
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.Write($"[FastBinding] Failed to find matched bindable property");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
+                if (Diagnostics.BindingLog.IsOn) Diagnostics.BindingLog.Report(Diagnostics.BindingIssueKind.PathNotFound, ex,
+                    $"which property of {obj?.GetType().Name ?? "null"} holds the {objinside?.GetType().Name ?? "null"} the binding sets", target: objinside);
                 return BindableProperty.UnsetValue;
-            }
-        }
-
-        public static bool IsValidTypeEx(Type? type, Type? expectingType)
-        {
-
-            if (type == null)
-            {
-                // check on nullable type
-                return expectingType == null || (expectingType.IsClass || Nullable.GetUnderlyingType(expectingType) != null);
-            }
-            else
-            {
-                return type == expectingType || expectingType?.IsAssignableFrom(type) == true;
             }
         }
 
@@ -75,11 +55,7 @@ namespace FastBindings.Helpers
                 var type = value.GetType();
                 result = type == expectingType || expectingType?.IsAssignableFrom(type) == true;
             }
-            if (!result)
-            {
-                Debug.Write($"[FastBinding][{GetCallerMethodInfo()}] Expect type:{value?.GetType()?.ToString() ?? "None"} Actual type:{expectingType?.ToString() ?? "None"}");
-            }
-            return result;
+            return result;   // a mismatch is reported by the caller, which knows what it means there
         }
 
 
@@ -131,9 +107,7 @@ namespace FastBindings.Helpers
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.Write($"[FastBinding] Failed to BildPropertyInfo");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
+                if (Diagnostics.BindingLog.IsOn) Diagnostics.BindingLog.Report(Diagnostics.BindingIssueKind.PathNotFound, ex, $"'{propertyName}' on {obj?.GetType().Name ?? "null"}");
                 return new PropertyInfoResult();
             }
         }

@@ -119,6 +119,29 @@ namespace FastBindings.Tests
         }
 
         [Fact]
+        public void Values_map_what_the_target_shows_and_back_values_what_the_source_is_given()
+        {
+            var vm = new Vm { A = "on", Maybe = "on" };
+            using var ui = Ui.Show(new Mapped(), vm);
+            var text = ui.Find<Label>("Text");
+            Assert.Equal("switched on", text.Text);     // a value the table names
+            vm.A = "off";
+            Ui.Settle();
+            Assert.Equal("off", text.Text);             // one it does not name passes as it is
+            vm.A = null;
+            Ui.Settle();
+            Assert.Equal("nothing", text.Text);         // null, by the table's {x:Null} row
+
+            var box = ui.Find<Entry>("Box");
+            Assert.Equal("ON", box.Text);
+            vm.Maybe = "else";
+            Ui.Settle();
+            box.Text = "ON";                           // typed: BackValues turn it back into the source's value
+            Ui.Settle();
+            Assert.Equal("on", vm.Maybe);
+        }
+
+        [Fact]
         public void A_change_on_a_worker_thread_reaches_the_control()
         {
             var vm = new Vm { A = "ui" };

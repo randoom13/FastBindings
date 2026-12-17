@@ -3,6 +3,7 @@ using FastBindings.Helpers;
 using FastBindings.Interfaces;
 using System;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Markup;
 
@@ -10,8 +11,7 @@ namespace FastBindings
 {
     public class FastBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<IPropertyAccessor> _updateManager
-           = new BindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
+        private readonly BindingUpdateManager<IPropertyAccessor> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -69,19 +69,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-        [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -91,10 +78,11 @@ namespace FastBindings
         // Constructor
         public FastBinding()
         {
+            _updateManager = new BindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
         }
 
         // Constructor with parameter
-        public FastBinding(string sources)
+        public FastBinding(string sources):this()
         {
             Sources = sources;
         }
@@ -113,6 +101,7 @@ namespace FastBindings
 
             if (targetObject == null)
                 return DependencyProperty.UnsetValue;
+            _updateManager.Description = Diagnostics.BindingDescriptions.For(this, targetObject.GetType().Name, targetProperty.Name, serviceProvider);
 
             if (_updateManager.CanSubscribeOnDataContext(targetObject))
             {

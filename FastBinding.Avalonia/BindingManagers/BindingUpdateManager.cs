@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using FastBindings.Diagnostics;
 using FastBindings.Helpers;
 using FastBindings.Interfaces;
 using FastBindings.StateManagerObjects;
@@ -12,23 +13,28 @@ using System.Threading;
 
 namespace FastBindings.BindingManagers
 {
-    internal class BindingUpdateManager<T>
+    internal class BindingUpdateManager<T> : IDirectPush, IContextListener
     {
-        public BindingUpdateManager(IViewModelTreeHelper<T> treeHelper)
+        public BindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg arg)
         {
             _treeHelper = treeHelper;
+            _arg = arg;
             _convertersProxy = new ConvertersProxy<T>(_treeHelper);
             _notificationProxy = new NotificationProxy<INotificationFilter, T>(_treeHelper);
         }
+        private readonly BindingValueArg _arg;
         private readonly IViewModelTreeHelper<T> _treeHelper;
 
         private ISourceStateManager[] _sourceStateManagers = new ISourceStateManager[0];
         private readonly ConvertersProxy<T> _convertersProxy;
         private readonly NotificationProxy<INotificationFilter, T> _notificationProxy;
-        private readonly WeakReference _targetPropertyRef = new WeakReference(null);
+        private AvaloniaProperty? _targetProperty;
         private readonly WeakReference _targetObjectRef = new WeakReference(null);
 
         public string Sources { get; set; } = string.Empty;
+
+        /// <summary>What this binding reports its problems as (null while no logger is set).</summary>
+        internal BindingDescription? Description { get; set; }
 
         public string? NotificationPath
         {
@@ -72,8 +78,8 @@ namespace FastBindings.BindingManagers
             set => _convertersProxy.Converter = value;
         }
 
-        public object? TargetNullValue { get; set; }
-        public object? FallBackValue { get; set; }
+        public object? TargetNullValue => _arg.TargetNullValue;
+        public object? FallBackValue => _arg.FallBackValue;
 
         private bool _updatingTarget = false;
         private bool _updatingSource = false;
@@ -85,8 +91,10 @@ namespace FastBindings.BindingManagers
         public void ApplyTargets(AvaloniaObject targetObject, AvaloniaProperty targetProperty, AvaloniaObject? dataContextObj)
         {
             _targetObjectRef.Target = targetObject;
-            _targetPropertyRef.Target = targetProperty;
+            _targetProperty = targetProperty;
             _dataContextParams.AnchorObject = dataContextObj;
+            _dataContextParams.TargetRef = _targetObjectRef;
+            _dataContextParams.FromParent = targetProperty == StyledElement.DataContextProperty;
         }
 
         // While Initialize runs, a change of the target is not written to the source: GetObservable(targetProperty) reports the
@@ -98,6 +106,7 @@ namespace FastBindings.BindingManagers
         public void Initialize(CacheStrategy cacheStrategy)
         {
             _initializing = true;
+            using var scope = BindingLog.Enter(Description, _targetObjectRef?.Target);
             try
             {
                 InitializeCore(cacheStrategy);
@@ -113,25 +122,25 @@ namespace FastBindings.BindingManagers
         {
             FastBindingsDiagnostics.Count(ref FastBindingsDiagnostics._started);
             var targetObject = _targetObjectRef.Target as AvaloniaObject;
-            var targetProperty = _targetPropertyRef.Target as AvaloniaProperty;
+            var targetProperty = _targetProperty;
             if (targetObject == null || targetProperty == null)
             {
                 return;
             }
 
-            _sourceStateManagers = StateManagerFactory.Build(Sources, targetObject, _dataContextParams, cacheStrategy, _treeHelper);
+            _sourceStateManagers = StateManagerFactory.Build(Sources, targetObject, _dataContextParams, cacheStrategy, _treeHelper, Description);
             if (!_sourceStateManagers.Any())
             {
-                System.Diagnostics.Debug.Write("[FastBinding] Could not create managers");
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.SourcesInvalid, detail: "no source in '" + Sources + "'", target: targetObject, binding: Description);
                 return;
             }
             // A plain one-source binding of a CommonBinding pushes its value changes itself (DirectPush): nothing else to apply to
             // the value, so no lookups by name, no boxing, no publisher and no checks per change.
             if (_sourceStateManagers.Length >= 1 && _sourceStateManagers[0] is SourceViewModelStateManager<T> first
                 && _treeHelper is LightViewModelTreeHelper && cacheStrategy == CacheStrategy.None
-                && !HasConverter && !HasNotification && TargetNullValue == null && CanTrackViewModelChanges)
+                && !HasConverter && !HasNotification && TargetNullValue == null && !_arg.MapsValues && CanTrackViewModelChanges)
             {
-                first.DirectPush = PushDirect;
+                first.DirectPush = this;
                 _direct = first;
             }
             var initialTarget = targetObject;
@@ -155,7 +164,7 @@ namespace FastBindings.BindingManagers
                 {
                     applyOnTimeMode = true;
                 }
-                else frameworkElement.DataContextChanged += OnDataContextChanged;
+                else ContextListeners.Add(frameworkElement, this);
             }
             else
             {
@@ -167,7 +176,7 @@ namespace FastBindings.BindingManagers
             {
                 foreach (var stateManager in _sourceStateManagers)
                 {
-                    stateManager.ListenTo(this, Updated, OnViewModelValueUpdated);
+                    stateManager.ListenTo(this, Updated, static self => self.OnViewModelValueUpdated);
                     stateManager.Subscribe(dataContext);
                 }
             }
@@ -193,28 +202,18 @@ namespace FastBindings.BindingManagers
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[FastBinding] An error occurred on binding to {initialTarget}.{targetProperty} on " +
-                        $"converter {_convertersProxy.ConverterName ?? "None"} during intialization");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.ForwardConverterThrew, ex, ConverterDetail(), initialTarget, dataContextType: dataContext.GetType(), binding: Description);
                     value = new ExceptionHolder(ex);
                 }
             }
             value = CalculateValue(value);
-            if (CanUpdateTarget(value))
+            if (CanUpdateTarget(targetProperty, ref value))
                 UpdateTarget(initialTarget, targetProperty, value);
         }
 
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private object? CalculateValue(object? val)
-        {
-            if (!(val is ExceptionHolder))
-            {
-                return val ?? TargetNullValue;
-            }
-            return FallBackValue ?? val;
-        }
+        private object? CalculateValue(object? val) => _arg.CalculateValue(val);
 
         // The pusher for the last source type seen: a binding's source is nearly always one type, so no lookup per change.
         private Type? _pushType;
@@ -229,11 +228,11 @@ namespace FastBindings.BindingManagers
         /// typed delegate fits the types, or if reading or writing threw (that path turns it into the fallback value).
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private bool PushDirect(object source, string name)
+        public bool PushDirect(object source, string name)
         {
             if (_updatingSource)
                 return true;
-            if (!(_targetObjectRef.Target is AvaloniaObject target) || !(_targetPropertyRef.Target is AvaloniaProperty property))
+            if (!(_targetObjectRef.Target is AvaloniaObject target) || !(_targetProperty is AvaloniaProperty property))
                 return true;
             if (!Dispatcher.UIThread.CheckAccess())
             {
@@ -261,8 +260,10 @@ namespace FastBindings.BindingManagers
                 pusher(target, source);
                 return true;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                // the general path takes this change, and reports what it meets there
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.FastPathUnavailable, ex, $"the direct push of {name} threw", target, binding: Description);
                 return false;
             }
             finally
@@ -270,6 +271,8 @@ namespace FastBindings.BindingManagers
                 _updatingTarget = false;
             }
         }
+
+        private string ConverterDetail() => $"converter {(_convertersProxy.Converter?.GetType().Name ?? _convertersProxy.ConverterPath ?? "")}{(_convertersProxy.ConverterName != null ? " '" + _convertersProxy.ConverterName + "'" : "")}";
 
         private void RefreshDirect()
         {
@@ -289,7 +292,7 @@ namespace FastBindings.BindingManagers
                 return;
             }
             var target = _targetObjectRef?.Target as AvaloniaObject;
-            var property = _targetPropertyRef?.Target as AvaloniaProperty;
+            var property = _targetProperty;
             if (target == null || property == null)
             {
                 return;
@@ -299,15 +302,46 @@ namespace FastBindings.BindingManagers
             {
                 OnViewModelValueUpdated(target, property, sender, value);
             }
-            else
+            else if (Interlocked.Exchange(ref _generalQueued, 1) == 0)
             {
-                Action action = () => OnViewModelValueUpdated(target, property, sender, value);
-                dispatcher.Invoke(action);
+                // A change on another thread: the UI thread reads the sources again when it gets to it, as the direct path does —
+                // never Dispatcher.Invoke, which held the worker until the UI thread ran it (for ever, while the UI thread waited
+                // for that worker) and made a closure per change. One request at a time: a change while one waits is covered by
+                // the read it makes.
+                dispatcher.Post(_refreshGeneral ??= RefreshGeneral);
+            }
+        }
+
+        private int _generalQueued;
+        private Action? _refreshGeneral;
+
+        private void RefreshGeneral()
+        {
+            Volatile.Write(ref _generalQueued, 0);   // before reading: a change from now on asks again
+            var target = _targetObjectRef.Target as AvaloniaObject;
+            var property = _targetProperty;
+            if (target == null || property == null || _sourceStateManagers.Length == 0 || _updatingSource)
+                return;
+            using var scope = BindingLog.Enter(Description, target);
+            try
+            {
+                TestFaults.ThrowIfArmed(target);
+                var dataContext = _dataContextParams.GetDataContext(_dataContextParams.GetDataContextTarget(target));
+                if (dataContext == null)
+                    return;
+                var first = _sourceStateManagers[0];
+                OnViewModelValueUpdated(target, property, first, first.GetSourceProperty(dataContext, true));
+            }
+            catch (Exception ex)
+            {
+                // no caller is left to catch it here: reported, never thrown into the dispatcher
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.UpdateFailed, ex, "a change from another thread, applied on the UI thread", target, binding: Description);
             }
         }
 
         private void OnViewModelValueUpdated(AvaloniaObject target, AvaloniaProperty property, object? sender, object? value)
         {
+            using var scope = BindingLog.Enter(Description, _targetObjectRef?.Target);
             var hasConverter = HasConverter;
             var hasNotification = HasNotification;
             object? dataContext = null;
@@ -336,15 +370,13 @@ namespace FastBindings.BindingManagers
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to prepare data for update {target}.{property}");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.ForwardConverterThrew, ex, ConverterDetail(), target, value, dataContext?.GetType(), Description);
                     value = new ExceptionHolder(ex);
                 }
             }
 
             value = CalculateValue(value);
-            if (!CanUpdateTarget(property, value))
+            if (!CanUpdateTarget(property, ref value))
             {
                 return;
             }
@@ -355,19 +387,39 @@ namespace FastBindings.BindingManagers
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to update {target}.{property}");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.NotificationFilterThrew, ex, "notification " + (_notificationProxy.NotificationName ?? ""), target, value, dataContext?.GetType(), Description);
             }
         }
 
 
+        // While its target's DataContext change goes through, a binding writes nothing back. Avalonia's selecting controls defer
+        // their selection while the DataContext updates and, when it ends, clear it and then set the new view-model's value
+        // (OnDataContextEndUpdate): both reached the source as writes, so a view moved to another view-model wrote null and then
+        // its own value into it (a report's grouping rebuilt the report). The change ends with the dispatcher's turn, counted by
+        // one number for the UI thread and one posted step per turn, not one per binding (a view of thousands of bindings
+        // changes DataContext at once). Only the bindings whose DataContext changed in this turn are held back: one flag for the
+        // whole thread also dropped what was typed into a box beside a list whose items changed (at a few frames a second the
+        // turn's end came after the next key).
+        [ThreadStatic] private static int s_turn;
+        [ThreadStatic] private static bool s_turnEndPosted;
+        [ThreadStatic] private static Action? s_endTurn;
+        private int _contextTurn = -1;
+
+        void IContextListener.DataContextChanged(object? sender, EventArgs e) => OnDataContextChanged(sender, e);
+
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private void OnDataContextChanged(object? sender, EventArgs e)
         {
+            _contextTurn = s_turn;
+            using var scope = BindingLog.Enter(Description, _targetObjectRef?.Target);
+            if (!s_turnEndPosted)
+            {
+                s_turnEndPosted = true;
+                Dispatcher.UIThread.Post(s_endTurn ??= () => { s_turn++; s_turnEndPosted = false; }, DispatcherPriority.Background);
+            }
             FastBindingsDiagnostics.Count(ref FastBindingsDiagnostics._dataContextChanges);
             var target = _targetObjectRef?.Target as AvaloniaObject;
-            var property = _targetPropertyRef?.Target as AvaloniaProperty;
+            var property = _targetProperty;
             if (target == null || property == null)
             {
                 return;
@@ -383,7 +435,7 @@ namespace FastBindings.BindingManagers
                 var element = sender as Control;
                 if (element != null)
                 {
-                    element.DataContextChanged -= OnDataContextChanged;
+                    ContextListeners.Remove(element, this);
                 }
                 if (!ReferenceEquals(sender, dataContextTarget))
                     return;
@@ -391,8 +443,9 @@ namespace FastBindings.BindingManagers
 
             var dataContext = dataContextTarget.GetValue(StyledElement.DataContextProperty);
             var converterFunc = _convertersProxy.FindForwardConverter(dataContext);
-            ConverterArgs args = new ConverterArgs(new object[_sourceStateManagers.Length], property.PropertyType);
             var hasConverter = converterFunc != null;
+            var args = hasConverter ? new ConverterArgs(new object[_sourceStateManagers.Length], property.PropertyType) : null;
+            object? first = null;
             var canTrack = CanTrackViewModelChanges;
             if (dataContext != null)
             {
@@ -403,47 +456,42 @@ namespace FastBindings.BindingManagers
                     {
                         manager.Subscribe(dataContext);
                     }
-                    if (hasConverter)
+                    if (args != null)
                     {
                         args.Values[index] = manager.GetSourceProperty(dataContext, false);
                     }
                     else if (index == 0)
-                        args.Values[index] = manager.GetSourceProperty(dataContext, true);
+                        first = manager.GetSourceProperty(dataContext, true);
                 }
             }
             object? value;
             if (converterFunc == null)
             {
-                value = args.Values.FirstOrDefault();
+                value = first;
             }
             else
             {
                 try
                 {
-                    value = converterFunc(args);
+                    value = converterFunc(args!);
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to calculate value in converter for {target}.{property}");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.ForwardConverterThrew, ex, ConverterDetail(), target, dataContextType: dataContext?.GetType(), binding: Description);
                     value = new ExceptionHolder(ex);
                 }
             }
             value = CalculateValue(value);
-            if (CanUpdateTarget(property, value))
+            if (CanUpdateTarget(property, ref value))
             {
-                var ars = NotificationArgs.CreateFromTarget(sender, value);
                 try
                 {
-                    if (NeedNotify(dataContext, ars))
+                    if (!HasNotification || NeedNotify(dataContext, NotificationArgs.CreateFromTarget(sender, value)))
                         UpdateTarget(target, property, value);
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to update for {target}.{property}");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.NotificationFilterThrew, ex, "notification " + (_notificationProxy.NotificationName ?? ""), target, value, dataContext?.GetType(), Description);
                 }
             }
         }
@@ -470,14 +518,31 @@ namespace FastBindings.BindingManagers
         private Type? _validValueType;
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private bool CanUpdateTarget(AvaloniaProperty property, object? value)
+        private bool CanUpdateTarget(AvaloniaProperty property, ref object? value)
         {
             if (!CanUpdateTarget(value))
                 return false;
             if (value != null && ReferenceEquals(value.GetType(), _validValueType))
                 return true;
             if (!ReflectionUtility.IsValidType(value, property.PropertyType))
+            {
+                if (ReferenceEquals(value, AvaloniaProperty.UnsetValue))
+                    return true;   // what an Avalonia converter returns for "the property's default"
+                if (ReferenceEquals(value, Avalonia.Data.BindingOperations.DoNothing))
+                    return false;   // what it returns for "leave the property as it is"
+                if (value == null)
+                {
+                    // no value for a property that cannot hold null (a null on the path, a DataContext going away): the property goes
+                    // back to its default, as an Avalonia binding's does — nothing wrong with the binding, nothing reported
+                    value = AvaloniaProperty.UnsetValue;
+                    return true;
+                }
+                if (ReflectionUtility.TryConvert(property.PropertyType, ref value))
+                    return true;   // as an Avalonia binding converts: an int into a double, "False" into a bool
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.ValueNotAssignable, detail: $"{property.Name} is {property.PropertyType.Name}, the value is {value?.GetType().Name}",
+                    target: _targetObjectRef.Target, value: value, binding: Description);
                 return false;
+            }
             _validValueType = value?.GetType();
             return true;
         }
@@ -485,6 +550,8 @@ namespace FastBindings.BindingManagers
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private void UpdateTarget(AvaloniaObject target, AvaloniaProperty property, object? value)
         {
+            if (EventSources.NoneFired(_sourceStateManagers))
+                return;   // no event yet: nothing to give the target
             _updatingTarget = true;
             try
             {
@@ -493,9 +560,7 @@ namespace FastBindings.BindingManagers
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to update for {target}.{property}");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.TargetRefusedValue, ex, $"setting {target.GetType().Name}.{property.Name}", target, value, binding: Description);
             }
             finally
             {
@@ -505,42 +570,47 @@ namespace FastBindings.BindingManagers
 
         private void OnDependencyPropertyChanged(object? newValue)
         {
-            if (_updatingTarget || _initializing)
+            if (_updatingTarget || _initializing || _contextTurn == s_turn)
             {
                 return;
             }
             var target = _targetObjectRef?.Target as AvaloniaObject;
-            var property = _targetPropertyRef?.Target as AvaloniaProperty;
+            var property = _targetProperty;
             if (target == null || property == null)
             {
                 return;
             }
+            using var scope = BindingLog.Enter(Description, _targetObjectRef?.Target);
+            var dataContext = _dataContextParams.GetDataContext(_dataContextParams.GetDataContextTarget(target));
+            var targetValue = target.GetValue(property);
+            var val = targetValue;
+            var backConverterFunc = _convertersProxy.FindBackConverter(dataContext);
+            if (backConverterFunc != null)
+            {
+                try
+                {
+                    val = backConverterFunc(new ConverterBackArgs() { Value = targetValue });
+                }
+                catch (Exception ex)
+                {
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.BackConverterThrew, ex, ConverterDetail(), target, targetValue, dataContext?.GetType(), Description);
+                    return;
+                }
+            }
+            bool notify;
             try
             {
-                var dataContext = _dataContextParams.GetDataContext(_dataContextParams.GetDataContextTarget(target));
-                var backConverterFunc = _convertersProxy.FindBackConverter(dataContext);
-                var targetValue = target.GetValue(property);
-                var val = targetValue;
-                if (backConverterFunc != null)
-                {
-                    var args = new ConverterBackArgs()
-                    {
-                        Value = targetValue
-                    };
-                    val = backConverterFunc(args);
-                }
-                var ars = NotificationArgs.CreateFromTarget(target, val);
-                if (NeedNotify(dataContext, ars))
-                {
-                    FastBindingsDiagnostics.ObserveSourceWrite(target, property.Name, val);
-                    UpdateSource(val);
-                }
+                notify = NeedNotify(dataContext, NotificationArgs.CreateFromTarget(target, val));
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to update for {target}.{property} during dependency property changing");
-                System.Diagnostics.Debug.Write(ex);
-                System.Diagnostics.Debug.Write(ex.StackTrace);
+                if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.NotificationFilterThrew, ex, "notification " + (_notificationProxy.NotificationName ?? ""), target, val, dataContext?.GetType(), Description);
+                return;
+            }
+            if (notify)
+            {
+                FastBindingsDiagnostics.ObserveSourceWrite(target, property.Name, val);
+                UpdateSource(val);
             }
         }
 
@@ -560,13 +630,11 @@ namespace FastBindings.BindingManagers
                 var manager = _sourceStateManagers[index];
                 try
                 {
-                    manager.SetSourceProperty(values.ElementAtOrDefault(index));
+                    manager.SetSourceProperty(_arg.CalculateBackValue(values.ElementAtOrDefault(index)));
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.Write($"[FastBinding] An error occurred while attempting to set source property");
-                    System.Diagnostics.Debug.Write(ex);
-                    System.Diagnostics.Debug.Write(ex.StackTrace);
+                    if (BindingLog.IsOn) BindingLog.Report(BindingIssueKind.SetterThrew, ex, "writing back to the source", _targetObjectRef.Target, values.ElementAtOrDefault(index), binding: Description);
                 }
                 finally
                 {

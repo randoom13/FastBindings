@@ -1,4 +1,4 @@
-FastBindings (Avalonia) - https://www.nuget.org/packages/FastBindings  
+﻿FastBindings (Avalonia) - https://www.nuget.org/packages/FastBindings  
  FastBindins.MAUI        - https://www.nuget.org/packages/FastBindings.MAUI/  
  FastBindings.WPF        - https://www.nuget.org/packages/FastBindings.WPF_45/ , https://www.nuget.org/packages/FastBindings.WPF_50/
 
@@ -17,6 +17,11 @@ for sync and async bindings, hidden parts built, Unsubscribe, the type caches ac
 DataContext swaps, `CacheStrategy.Simple`); each fails on 1.1.3. `BehaviourTests` covers ordinary use: every value kind,
 DataContext swaps, values before a view is shown, a detached view, a two-way TextBox, converters, fallback and
 TargetNullValue, a change on a worker thread, `IPropertyAccessor` sources, and a closed view being collected.
+
+Since the merge of randoom13/FastBindings' December 2026 work every binding also takes `Values` (a table of what the target
+shows for a value, `ValueItemArrayExtension` of `ValueItem`s, a `{x:Null}` key for null) and, two-way, `BackValues` (what
+the source is given for the target's value); `FallBackValue` is now `FallbackValue`, the old name kept as an alias.
+`BehaviourTests.Values_map_…` covers both tables on every platform.
 
 `FastBinding.MAUI.Tests` does the same for MAUI (.NET 8 MAUI, xUnit). MAUI raises Loaded once a view is in a `Window`, with
 no platform behind it, so the views run on any machine; the library's plain `net8.0` target needs no MAUI workload:
@@ -112,3 +117,18 @@ MAUI's own bindings spend about 85 % of their detach in `TypedBinding.Unapply`/`
 On WPF a binding starts inside `ProvideValue`, so the change shows in *build* (−18 ms on .NET 8, −10 ms on .NET Framework 4.8). The .NET 8 bind came out 3–4 ms higher after it, within its spread; with two runs that is not settled.
 
 What is left, from CPU profiles and timing inside FastBindings: each binding adds its own permanent DataContext handler, each state manager allocates its event publisher whether used or not, the direct-push delegate is made per binding, and on WPF building a view with a custom markup extension costs more than with `{Binding}`.
+
+## Releasing the packages
+
+`.github/workflows/release.yml` makes the next version of all four packages (`FastBindings` for Avalonia, `FastBindings.MAUI`,
+`FastBindings.WPF_50` for WPF on .NET 5+ and `FastBindings.WPF_45` for WPF on .NET Framework 4.5), all with one version:
+- **Run it** from the Actions tab: *release* → *Run workflow*, choose which part to raise (patch, minor or major).
+- **The version** is the highest stable version on nuget.org (or tag `vX.Y.Z`) with that part raised: `scripts/next-version.py`.
+- **What it does:** builds and tests everything on Windows (with the MAUI workload, so `FastBindings.MAUI` has its Android,
+  iOS, Mac Catalyst and Windows libraries), packs with `scripts/pack.sh` and checks each package's contents with
+  `scripts/check-packages.py`. The packages are kept as the run's artifact.
+- **Publish** (a tick when starting it): tags the commit `vX.Y.Z`, makes a GitHub release with the packages and, when the
+  repository has a `NUGET_API_KEY` secret (Settings → Secrets and variables → Actions), pushes them to nuget.org.
+- Locally: `scripts/pack.sh 1.1.4 out` (`MAUI_CORE_ONLY=1` without the MAUI workload), then `scripts/check-packages.py out 1.1.4`.
+
+`FastBindings.WPF` (`FastBinding.Package`) is not released: the WPF packages are `FastBindings.WPF_50` and `FastBindings.WPF_45`.

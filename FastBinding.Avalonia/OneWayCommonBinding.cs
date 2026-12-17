@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using FastBindings.BindingManagers;
 using FastBindings.Helpers;
 using FastBindings.Interfaces;
@@ -9,13 +9,7 @@ namespace FastBindings
 {
     public class OneWayCommonBinding : BaseOneWayBinding
     {
-        private readonly OneWayBindingUpdateManager<object> _updateManager =
-            new OneWayBindingUpdateManager<object>(new LightViewModelTreeHelper());
-
-        public OneWayCommonBinding()
-        {
-        }
-
+        private readonly OneWayBindingUpdateManager<object> _updateManager;
 
         public string Sources
         {
@@ -71,29 +65,18 @@ namespace FastBindings
             set => _updateManager.ConverterName = value;
         }
 
-
-        [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
         [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
+        public OneWayCommonBinding()
+        {
+            _updateManager = new OneWayBindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
+        }
 
-        public OneWayCommonBinding(string sources)
+        public OneWayCommonBinding(string sources) : this()
         {
             Sources = sources?.Trim() ?? string.Empty;
         }
@@ -104,11 +87,9 @@ namespace FastBindings
             {
                 throw new ArgumentException(nameof(control));
             }
+            _updateManager.Description = Diagnostics.BindingDescriptions.For(this, control.GetType().Name, "Target=" + Target, null);
             control.Loaded += OnTargetLoaded;
         }
-
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
 
         private void OnTargetLoaded(object? sender, EventArgs? args)
         {

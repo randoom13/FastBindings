@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using FastBindings.BindingManagers;
 using FastBindings.Helpers;
@@ -10,8 +10,7 @@ namespace FastBindings
 {
     public class FastBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<IPropertyAccessor> _updateManager
-            = new BindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
+        private readonly BindingUpdateManager<IPropertyAccessor> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -69,33 +68,18 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
 
-        // Constructor
         public FastBinding()
         {
+            _updateManager = new BindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
         }
 
-        // Constructor with parameter
-        public FastBinding(string sources)
+        public FastBinding(string sources) : this()
         {
             Sources = sources?.Trim() ?? string.Empty;
         }
@@ -110,6 +94,7 @@ namespace FastBindings
 
         internal override void ApplyTarget(AvaloniaObject targetObject, AvaloniaProperty targetProperty, AvaloniaObject? dataContextObj)
         {
+            _updateManager.Description = Description;
             _updateManager.ApplyTargets(targetObject, targetProperty, dataContextObj);
         }
 

@@ -6,9 +6,30 @@
         xmlns:local="clr-namespace:WpfExample"
         xmlns:custom="clr-namespace:FastBindings;assembly=FastBinding.Net5"
         mc:Ignorable="d"
+        xmlns:System="clr-namespace:System;assembly=mscorlib"
         Title="MainWindow" Height="450" Width="800">
+    <Window.Resources>
+        <System:Boolean x:Key="JustShow">True</System:Boolean>
+        <System:Boolean x:Key="JustHide">False</System:Boolean>
+        <Color x:Key="NormalColor">Green</Color>
+        <Color x:Key="InitialColor">Violet</Color>
+        <custom:ValueItemArrayExtension x:Key="ValueItems">
+            <custom:ValueItemArrayExtension.Items>
+                <custom:ValueItem Keys="{StaticResource JustShow}" 
+                              Value="{StaticResource NormalColor}" />
+            <custom:ValueItem Keys="{StaticResource JustHide}" 
+                              Value="{StaticResource InitialColor}" />
+            <custom:ValueItem Keys="{x:Null}" 
+                     Value="{StaticResource InitialColor}" />
+            </custom:ValueItemArrayExtension.Items>
+        </custom:ValueItemArrayExtension>
+    </Window.Resources>
     <StackPanel>
-        <Label x:Name="RRR" Width="299"/>
+        <Label x:Name="RRR" Width="299" Content="ValueItems test">
+            <Label.Foreground>
+                <SolidColorBrush Color="{custom:CommonBinding Show, Values={StaticResource ValueItems}}"/>
+            </Label.Foreground>
+        </Label>
         <TextBox Text="{custom:CommonBinding Mod.MyProperty;MyProperty1;$[[RRR].ActualWidth], CacheStrategy=Simple,
           ConverterName=Test, ConverterPath=Mod}" >
             <custom:AttachedOneWayBindings.Collections>

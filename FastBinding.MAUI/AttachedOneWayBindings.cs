@@ -1,10 +1,40 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 
 namespace FastBindings
 {
     public abstract class BaseOneWayBinding
     {
         internal abstract void Initialize(BindableObject view);
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
+        [DefaultValue(CacheStrategy.None)]
+        public CacheStrategy CacheStrategy { get; set; }
+
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set
+            {
+                _arg.Values = value;
+            }
+        }
     }
 
     public class OneWayBindingCollection : ObservableCollection<BaseOneWayBinding>

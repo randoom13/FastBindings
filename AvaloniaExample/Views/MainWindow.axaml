@@ -7,14 +7,32 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="AvaloniaExample.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
+		xmlns:collection="clr-namespace:System.Collections.ObjectModel"
         Icon="/Assets/avalonia-logo.ico"
+		xmlns:avalonia="coll"
         Title="AvaloniaExample">
     <Design.DataContext>
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 	<StackPanel HorizontalAlignment="Stretch">
-		<TextBlock Text="Greeting" 
-				   HorizontalAlignment="Center" VerticalAlignment="Center">
+		<StackPanel.Resources>
+			<Color x:Key="NormalClor">Red</Color>
+			<Color x:Key="InitialColor">Violet</Color>
+			<custom:ValueItemArrayExtension x:Key="ValueItems">
+				<custom:ValueItemArrayExtension.Items>
+					<custom:ValueItem Keys="{x:True}"
+				  Value="{x:Static FontWeight.Bold}" />
+					<custom:ValueItem Keys="{x:False}"
+									  Value="{x:Static FontWeight.Light}" />
+					<custom:ValueItem Keys="{x:Null}"
+							 Value="{x:Static FontWeight.Medium}" />
+				</custom:ValueItemArrayExtension.Items>
+			</custom:ValueItemArrayExtension>
+		</StackPanel.Resources>
+		<TextBlock Text="Greeting"
+				   FontWeight="{custom:CommonBinding Show, Values={StaticResource ValueItems}}"
+				   HorizontalAlignment="Center" VerticalAlignment="Center"
+				   >
 			<TextBlock.Foreground>
 				<SolidColorBrush Color="{custom:CommonBinding Color}"/>
 			</TextBlock.Foreground>
@@ -37,7 +55,8 @@
 		<TextBox Text="{custom:AsyncCommonBinding Mod.Test, NotificationName =UU, NotificationPath=Mod}" />
 				<TextBox Text="{custom:CommonBinding Mod.MyProperty;MyProperty1;$[[RRR].SizeChanged], CacheStrategy=Simple,
             ConverterName=Test, ConverterPath=Mod}" />
-		 <Button Height="40" Click="Button_Click" Content="Test"/>
+		 <Button Height="40" Click="Button_Click" Content="Test"
+				 FontWeight="{custom:CommonBinding Show, Values={StaticResource ValueItems}}"/>
 		<ListBox>
 			<ListBoxItem>
 				<TextBlock Text="{custom:CommonBinding Mod.MyProperty;MyProperty2;$[[ListBox/1].Width], CacheStrategy=Simple,ConverterName=Test, ConverterPath=Mod}" />

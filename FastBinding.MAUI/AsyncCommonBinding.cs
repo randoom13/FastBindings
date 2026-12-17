@@ -6,10 +6,13 @@ using System.ComponentModel;
 namespace FastBindings
 {
     [ContentProperty(nameof(Sources))]
-    public class AsyncCommonBinding : BaseBinding
+    public sealed class AsyncCommonBinding : BaseBinding
     {
-        private readonly AsyncBindingUpdateManager<object> _updateManager =
-    new AsyncBindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly AsyncBindingUpdateManager<object> _updateManager;
+        public AsyncCommonBinding()
+        {
+            _updateManager = new AsyncBindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
+        }
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -67,20 +70,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -98,6 +87,7 @@ namespace FastBindings
         internal override void ApplyTargets(BindableObject targetObject, BindableProperty targetProperty,
             BindableObject? anchorObject)
         {
+            _updateManager.Description = Description;
             _updateManager.ApplyTargets(targetObject, targetProperty, anchorObject);
         }
 

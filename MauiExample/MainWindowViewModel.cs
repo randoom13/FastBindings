@@ -40,6 +40,18 @@ namespace MauiExample
             }
         }
 
+
+        private bool _show;
+        public bool Show 
+        {
+            get => _show;
+            set 
+            {
+                _show = value;
+                OnPropertyChanged(nameof(Show));
+            }
+        }
+
         private SubscriberExample _example = new SubscriberExample();
 
         public void Check(object d)

@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.XamlIl.Runtime;
@@ -16,6 +16,44 @@ namespace FastBindings
 {
     public abstract class BaseBinding : AvaloniaObject
     {
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set => _arg.Values = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? BackValues
+        {
+            get => _arg.BackValues;
+            set => _arg.BackValues = value;
+        }
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
         [DefaultValue(CacheStrategy.None)]
         public CacheStrategy CacheStrategy { get; set; }
 
@@ -28,6 +66,11 @@ namespace FastBindings
                 return AvaloniaProperty.UnsetValue;
 
             var targetObject = valueTarget?.TargetObject as AvaloniaObject;
+            // A binding given a StaticResource (Values={StaticResource …}, Converter={StaticResource …}) is the target object the
+            // compiler reports: it put the binding, an AvaloniaObject, on its parent stack to resolve that resource. The element
+            // whose property this sets is the next object down the stack.
+            if (targetObject is BaseBinding)
+                targetObject = ElementUnder(serviceProvider);
             if (targetObject == null)
                 return AvaloniaProperty.UnsetValue;
 
@@ -45,6 +88,7 @@ namespace FastBindings
             }
             if (visualElement != null)
             {
+                Description = Diagnostics.BindingDescriptions.For(this, targetObject.GetType().Name, targetProperty.Name, serviceProvider);
                 ApplyTarget(targetObject, targetProperty, anchorObj);
                 // Start when the element joins the visual tree, before its first layout — not on Loaded, which comes after it:
                 // until then IsVisible bindings still read true, so a view's hidden parts were measured once and their item
@@ -58,12 +102,21 @@ namespace FastBindings
                     // DataContext, like a compiled binding: a view whose DataContext is set before it joins the window gets its
                     // values while nothing is attached yet, when a change invalidates nothing. Not inside ProvideValue: what it
                     // returns is assigned to the property after it, over anything set there.
-                    if (anchorObj == null && StartsWithDataContext)
+                    // Not a binding of DataContext itself: it reads its parent's, which a data template's root has only once it
+                    // joins the tree (started earlier, it read the DataContext it was about to set).
+                    if (anchorObj == null && StartsWithDataContext && targetProperty != StyledElement.DataContextProperty)
                         ElementStarter.OnDataContext(visualElement, this);
                 }
             }
-            return AvaloniaProperty.UnsetValue;
+            return SetsNothing.For(serviceProvider);   // inside a control template, a binding that sets nothing
         }
+
+        private static AvaloniaObject? ElementUnder(IServiceProvider serviceProvider) =>
+            (serviceProvider.GetService(typeof(IAvaloniaXamlIlParentStackProvider)) as IAvaloniaXamlIlParentStackProvider)?
+                .Parents.OfType<AvaloniaObject>().FirstOrDefault(p => !(p is BaseBinding));
+
+        /// <summary>What this binding reports its problems as; null while no logger is set (see <see cref="FastBindingsDiagnostics.Logger"/>).</summary>
+        internal Diagnostics.BindingDescription? Description;
 
         /// <summary>Whether this binding may start on its control's first DataContext change, before it joins the visual tree.</summary>
         internal virtual bool StartsWithDataContext => false;
@@ -151,8 +204,7 @@ namespace FastBindings
 
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager
-            = new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -210,20 +262,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -234,10 +272,11 @@ namespace FastBindings
         // Constructor
         public CommonBinding()
         {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
         // Constructor with parameter
-        public CommonBinding(string sources)
+        public CommonBinding(string sources) : this()
         {
             Sources = sources?.Trim() ?? string.Empty;
         }
@@ -258,6 +297,7 @@ namespace FastBindings
 
         internal override void ApplyTarget(AvaloniaObject targetObject, AvaloniaProperty targetProperty, AvaloniaObject? dataContextObj)
         {
+            _updateManager.Description = Description;
             _updateManager.ApplyTargets(targetObject, targetProperty, dataContextObj);
         }
 
