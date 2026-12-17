@@ -180,6 +180,8 @@ namespace FastBindings.Tests
             GC.KeepAlive(vm);
         }
 
+        // Not inlined: an inlined call can leave the view in a slot of the test's own frame that the JIT reports live.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static WeakReference ShowAndClose(Vm vm)
         {
             var view = new Flat();

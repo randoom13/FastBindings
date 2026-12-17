@@ -40,11 +40,15 @@ namespace FastBindings.Helpers
             if (string.IsNullOrEmpty(propertyName))
                 throw new ArgumentException(nameof(propertyName));
 
-            Type type = obj.GetType();
-            var fields =
-                 type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.FlattenHierarchy)
-                 .Where(it => it.FieldType == typeof(DependencyProperty) && it.Name == $"{propertyName}Property");
-            return fields?.SingleOrDefault()?.GetValue(null) as DependencyProperty;
+            // the most derived declaration: a control may declare a field its base type declares too, and asking for the
+            // single field of that name threw then
+            var name = $"{propertyName}Property";
+            for (var type = obj.GetType(); type != null; type = type.BaseType)
+            {
+                if (type.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.DeclaredOnly)?.GetValue(null) is DependencyProperty property)
+                    return property;
+            }
+            return null;
         }
 
         public static EventInfo? FindEventByName(DependencyObject? obj, string? eventName)

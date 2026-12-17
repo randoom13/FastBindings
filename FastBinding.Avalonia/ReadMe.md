@@ -21,6 +21,45 @@ Example
 ```
 
 
+NEW SINCE 1.1.3
+---------------
+- **`Values`** — a table of what the target shows for a value, instead of writing a converter. Keys and values are
+  `ValueItem`s, usually in a `ValueItemArrayExtension` resource; a `{x:Null}` key maps null. It applies after the converter.
+  A key written as text matches a value of another type by its text (`Keys="True"` for a `bool`, `Keys="2"` for an `int`);
+  a value the table does not name passes as it is. Rows added to the collection later count from the next value.
+- **`BackValues`** — the same for what a two-way (or `OneWayToSource`) binding writes back to the view-model.
+- **`TargetNullValue`** and **`FallbackValue`** on every binding, the one-way ones too. `FallbackValue` is shown when the
+  view-model's property throws or cannot be found; `TargetNullValue` when the value is null and `Values` has no null row.
+  `FallBackValue`, the old spelling, still works.
+- **Diagnostics** — set `FastBindingsDiagnostics.Logger` to be told of every problem a binding meets (section below).
+- A change made on a worker thread never waits for the UI thread (a one-way or async binding could hang the app).
+- An event source writes nothing until its event fires; a method target may take no parameter.
+- **Bindings inside a control template** (a `ControlTheme`'s `Template`), event bindings there too.
+- **`BoolCommonBinding`** for `Classes.name` (below).
+- A converter or table given as `{StaticResource …}` works (it was written onto the binding itself).
+- `'.'` binds the DataContext itself; `DataContext="{f:CommonBinding X}"` reads X from the parent's DataContext;
+  `DataContextSource=Type/n` finds ancestors of that type or a type deriving from it.
+- Values are converted as Avalonia's own binding converts them (an `int` into a `double`, a fallback written as text).
+
+```xml
+<UserControl.Resources>
+  <f:ValueItemArrayExtension x:Key="StateText">
+    <f:ValueItemArrayExtension.Items>
+      <f:ValueItem Keys="Running" Value="Busy…" />
+      <f:ValueItem Keys="Idle" Value="Ready" />
+      <f:ValueItem Keys="{x:Null}" Value="Unknown" />
+    </f:ValueItemArrayExtension.Items>
+  </f:ValueItemArrayExtension>
+</UserControl.Resources>
+<TextBlock Text="{f:CommonBinding State, Values={StaticResource StateText}}" />
+<TextBlock Text="{f:CommonBinding Title, TargetNullValue=(untitled), FallbackValue=(no title)}" />
+```
+```xml
+<!-- two-way: what is typed goes back through BackValues -->
+<TextBox Text="{f:CommonBinding Mode, Mode=TwoWay, Values={StaticResource ModeText}, BackValues={StaticResource ModeBack}}" />
+```
+
+
 IDEA
 
 One of the bottlenecks where WPF application loses performance is in the bindings.
@@ -165,7 +204,17 @@ For AsyncBinding we receive events not only before and after the update.
 
 [FallbackValue]
 --------------------
-If viewModel property returns Exception, WPF will use this value instead
+If the view-model's property throws (or is not found), the target shows this value instead (`FallbackValue=…`; the old
+spelling `FallBackValue` still works).
+
+[TargetNullValue]
+--------------------
+What the target shows when the value is null (and `Values` has no `{x:Null}` row).
+
+[Values], [BackValues]
+--------------------
+Tables of `ValueItem`s (`Keys`, `Value`) the value goes through after the converter (Values) and on its way back to the
+view-model (BackValues); see NEW SINCE 1.1.3 above.
 
 Examples:
 ```xml
@@ -202,7 +251,7 @@ FastBindingsDiagnostics.Logger = new MyBindingLogger();   // null (the default):
 ```
 e.g. `GetterThrew · MainView.axaml · TextBlock.Text ← {CommonBinding Title} · element 'Header' · DataContext MainViewModel · InvalidOperationException: …`
 Kinds (BindingIssueKind): errors GetterThrew, SetterThrew, ForwardConverterThrew, BackConverterThrew, TargetRefusedValue,
-MethodTargetThrew, EventSourceFailed, AsyncSourceFaulted, NotificationFilterThrew, SourcesInvalid; warnings PathNotFound,
+MethodTargetThrew, EventSourceFailed, AsyncSourceFaulted, NotificationFilterThrew, SourcesInvalid, UpdateFailed; warnings PathNotFound,
 NoGetter, NoSetter, WriteBackTypeMismatch, ValueNotAssignable, AncestorNotFound (ParentNotFound on MAUI); trace FastPathUnavailable.
 Equal declarations share one description (a row template is one, not one per row), and an issue is reported the 1st, 10th,
 100th … time it recurs (`issue.Occurrences`). A logger is called on the thread the binding ran on, and an exception it

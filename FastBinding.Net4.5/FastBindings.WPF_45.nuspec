@@ -9,7 +9,7 @@
 		<tags>#Binding #WPF #AsyncBinding</tags>
    <license type="file">LICENSE.txt</license>
                   <repository type="git" url="https://github.com/randoom13/FastBindings.git" branch="dev"/>
-<readme>docs\README.md</readme>
+<readme>docs\ReadMe.md</readme>
 		<dependencies>
 			<group targetFramework=".NETFramework4.5">
 				<dependency id="System.ValueTuple" version="4.5.0" />
@@ -18,7 +18,8 @@
 	</metadata>
 	 <files>
     <file src="bin\Release\net45\FastBinding.Net4.5.dll" target="lib\net45\FastBinding.Net4.5.dll" />
- <file src="..\README.md" target="docs\" />
+    <!-- the package's own readme (it shipped the repository's README, about this repository's tests) -->
+    <file src="ReadMe.md" target="docs\" />
     <file src="LICENSE.txt" target="" />
   </files>
 </package>

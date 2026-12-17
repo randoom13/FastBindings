@@ -26,7 +26,8 @@
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile> <!-- Specify the license file name -->
   </PropertyGroup>
   <ItemGroup>
-    <None Include="..\FastBinding.Avalonia\ReadMe.md">
+    <!-- the WPF readme, shared with FastBindings.WPF_45 (it shipped Avalonia's) -->
+    <None Include="..\FastBinding.Net4.5\ReadMe.md">
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>
     </None>

@@ -68,8 +68,10 @@
                 var content = contentView.PresentedContent;
                 if (content != null)
                 {
-                    // Recursively get the children if needed
-                    FindChildByName<T>(content as BindableObject, childName);
+                    // Recursively get the children if needed (its result was dropped before)
+                    var result = FindChildByName<T>(content as BindableObject, childName);
+                    if (result != null)
+                        return result;
                 }
             }
 

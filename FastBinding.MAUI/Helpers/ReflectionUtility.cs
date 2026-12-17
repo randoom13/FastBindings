@@ -73,9 +73,15 @@ namespace FastBindings.Helpers
             if (string.IsNullOrEmpty(propertyName))
                 throw new ArgumentException(nameof(propertyName));
 
-            var properties = obj.GetType().GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.FlattenHierarchy)
-                .Where(it => it.Name == $"{propertyName}Property").ToList();
-            return properties?.SingleOrDefault()?.GetValue(obj) as BindableProperty;
+            // the most derived declaration: a control may declare a field its base type declares too, and asking for the
+            // single field of that name threw then (an Entry's Text)
+            var name = $"{propertyName}Property";
+            for (var type = obj.GetType(); type != null; type = type.BaseType)
+            {
+                if (type.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.DeclaredOnly)?.GetValue(null) is BindableProperty property)
+                    return property;
+            }
+            return null;
         }
 
         public static EventInfo? FindEventByName(BindableObject? obj, string? eventName)

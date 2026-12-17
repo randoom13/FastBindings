@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:f="using:FastBindings" xmlns:t="using:FastBindings.Tests" x:Class="FastBindings.Tests.Views.Features">
+  <!-- one element per feature of the bindings, old and new; FeatureTests checks each -->
+  <UserControl.Resources>
+    <t:PrefixConverter x:Key="Prefix" />
+    <f:ValueItemArrayExtension x:Key="Shown">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="on" Value="switched on" />
+        <f:ValueItem Keys="{x:Null}" Value="nothing" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Up">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="on" Value="ON" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Down">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="ON" Value="on" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Loud">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="ON" Value="loud" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="OnOff">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="True" Value="yes" />
+        <f:ValueItem Keys="False" Value="no" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Live">
+      <f:ValueItemArrayExtension.Items>
+        <f:ValueItem Keys="on" Value="first" />
+      </f:ValueItemArrayExtension.Items>
+    </f:ValueItemArrayExtension>
+  </UserControl.Resources>
+  <StackPanel>
+    <!-- features of 1.1.3 -->
+    <TextBlock x:Name="Joined" Text="{f:CommonBinding 'A;B', ConverterName=Join}" />
+    <TextBlock x:Name="Prefixed" Text="{f:CommonBinding A, Converter={StaticResource Prefix}}" />
+    <TextBlock x:Name="Once" Text="{f:CommonBinding A, Mode=OneTime}" />
+    <TextBox x:Name="ToSource" Text="{f:CommonBinding Typed, Mode=OneWayToSource}" />
+    <TextBlock x:Name="Gated" Text="{f:CommonBinding A, NotificationName=Gate}" />
+    <TextBox x:Name="Source" Text="from the box" />
+    <TextBlock x:Name="Mirror" Text="{f:CommonBinding '$[[Source].Text]'}" />
+    <TextBlock x:Name="Later" Text="{f:AsyncCommonBinding Later}" />
+    <Border x:Name="Called">
+      <f:AttachedOneWayBindings.Collections>
+        <f:OneWayBindingCollection>
+          <f:OneWayCommonBinding Sources="A" Target="Note(" />
+        </f:OneWayBindingCollection>
+      </f:AttachedOneWayBindings.Collections>
+    </Border>
+    <!-- Values, BackValues, TargetNullValue and FallbackValue -->
+    <TextBlock x:Name="AfterConverter" Text="{f:CommonBinding A, ConverterName=Upper, Values={StaticResource Loud}}" />
+    <TextBlock x:Name="NullRowMissing" Text="{f:CommonBinding Maybe, Values={StaticResource Up}, TargetNullValue=none}" />
+    <TextBlock x:Name="BoolKeys" Text="{f:CommonBinding V, Values={StaticResource OnOff}}" />
+    <TextBlock x:Name="LiveTable" Text="{f:CommonBinding A, Values={StaticResource Live}}" />
+    <TextBlock x:Name="AsyncMapped" Text="{f:AsyncCommonBinding A, Values={StaticResource Shown}}" />
+    <TextBox x:Name="BackToSource" Text="{f:CommonBinding Typed2, Mode=OneWayToSource, BackValues={StaticResource Down}}" />
+    <TextBlock x:Name="OneWayMapped">
+      <f:AttachedOneWayBindings.Collections>
+        <f:OneWayBindingCollection>
+          <f:OneWayCommonBinding Sources="A" Target="$[[this].Text]" Values="{StaticResource Shown}" />
+        </f:OneWayBindingCollection>
+      </f:AttachedOneWayBindings.Collections>
+    </TextBlock>
+    <TextBlock x:Name="Falls" Text="{f:CommonBinding Throwing, FallbackValue=fell, Values={StaticResource Shown}}" />
+  </StackPanel>
+</UserControl>
