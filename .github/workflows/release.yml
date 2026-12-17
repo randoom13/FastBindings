@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: [".github/workflows/release.yml", "scripts/pack.sh", "scripts/check-packages.py", "scripts/next-version.py",
+    paths: [".github/workflows/release.yml", "CHANGES.md", "scripts/pack.sh", "scripts/check-packages.py", "scripts/next-version.py",
             "FastBinding.*/*.csproj", "FastBinding.*/*.nuspec"]
 
 permissions:
@@ -69,6 +69,12 @@ jobs:
       - name: pack
         shell: bash
         run: scripts/pack.sh "${{ steps.version.outputs.version }}" artifacts/packages
+      - name: release notes
+        shell: bash
+        run: |
+          awk '/^## Next release/{on=1; next} /^## /{if(on) exit} on' CHANGES.md > release-notes.md
+          test -s release-notes.md || { echo "CHANGES.md has no 'Next release' section" >&2; exit 1; }
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
       - name: check the packages
         shell: bash
         run: python scripts/check-packages.py artifacts/packages "${{ steps.version.outputs.version }}" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -85,7 +91,9 @@ jobs:
           version=${{ steps.version.outputs.version }}
           git tag "v$version"
           git push origin "v$version"
-          gh release create "v$version" artifacts/packages/*nupkg --title "FastBindings $version" --generate-notes
+          # the notes: CHANGES.md's "Next release" section
+          awk '/^## Next release/{on=1; next} /^## /{if(on) exit} on' CHANGES.md > release-notes.md
+          gh release create "v$version" artifacts/packages/*nupkg --title "FastBindings $version" --notes-file release-notes.md
       - name: push to nuget.org
         if: env.PUBLISH == 'true'
         shell: bash

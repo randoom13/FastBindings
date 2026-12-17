@@ -18,7 +18,8 @@ namespace FastBindings
             }
             if (_forwardHolder.Has)
             {
-                return _forwardHolder.CalculateValue(val);
+                // a value the table leaves null (null with no {x:Null} row) still takes TargetNullValue
+                return _forwardHolder.CalculateValue(val) ?? TargetNullValue;
             }
 
             return val ?? TargetNullValue;

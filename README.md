@@ -21,7 +21,10 @@ TargetNullValue, a change on a worker thread, `IPropertyAccessor` sources, and a
 Since the merge of randoom13/FastBindings' December 2026 work every binding also takes `Values` (a table of what the target
 shows for a value, `ValueItemArrayExtension` of `ValueItem`s, a `{x:Null}` key for null) and, two-way, `BackValues` (what
 the source is given for the target's value); `FallBackValue` is now `FallbackValue`, the old name kept as an alias.
-`BehaviourTests.Values_map_…` covers both tables on every platform.
+`BehaviourTests.Values_map_…` covers both tables on every platform. `FeatureTests` holds one test per feature, those of 1.1.3
+(several sources, converters by name and from resources, OneTime, OneWayToSource, notification filters, control properties as
+sources, async and one-way bindings) and the new ones, on every platform, so a change that breaks either fails there.
+What changed for users is in CHANGES.md.
 
 `FastBinding.MAUI.Tests` does the same for MAUI (.NET 8 MAUI, xUnit). MAUI raises Loaded once a view is in a `Window`, with
 no platform behind it, so the views run on any machine; the library's plain `net8.0` target needs no MAUI workload:

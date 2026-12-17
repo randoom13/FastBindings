@@ -30,6 +30,7 @@
 		<NeutralLanguage>en</NeutralLanguage>
 		<Title>Advanced Fast Binding MAUI</Title>
     		<Description>Advanced Bindings</Description>
+		<PackageReadmeFile>ReadMe.md</PackageReadmeFile>
     		<Authors>Chronos</Authors>
                 <Owners>O.Kl</Owners>
 		<Version>1.1.3</Version>
@@ -88,13 +89,8 @@
 		<Using Include="Microsoft.Maui.Dispatching" />
 	</ItemGroup>
 	<ItemGroup>
-		<None Update="README.md">
-			<Pack>true</Pack>
-			<PackagePath>docs\</PackagePath>
-			<!-- Optional: specify the folder in the package -->
-		</None>
-	</ItemGroup>
-	<ItemGroup>
-		<None Remove="ReadMe.md" />
+		<!-- the package's readme on nuget.org (it held none: README.md matched no file on a case-sensitive file system,
+		     and no PackageReadmeFile was set) -->
+		<None Include="ReadMe.md" Pack="true" PackagePath="\" />
 	</ItemGroup>
 </Project>
