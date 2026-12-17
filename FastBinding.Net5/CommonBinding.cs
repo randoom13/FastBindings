@@ -5,15 +5,12 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Markup;
-using System.Xaml;
 
 namespace FastBindings
 {
-  
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager
-           = new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -71,19 +68,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-        [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -93,10 +77,11 @@ namespace FastBindings
         // Constructor
         public CommonBinding()
         {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
         // Constructor with parameter
-        public CommonBinding(string sources)
+        public CommonBinding(string sources):this()
         {
             Sources = sources;
         }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:f="clr-namespace:FastBindings;assembly=FastBinding.MAUI" x:Class="FastBindings.Tests.Views.Mapped">
+  <ContentView.Resources>
+    <f:ValueItemArrayExtension x:Key="Shown">
+      <f:ValueItem Keys="on" Value="switched on" />
+      <f:ValueItem Keys="{x:Null}" Value="nothing" />
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Up">
+      <f:ValueItem Keys="on" Value="ON" />
+    </f:ValueItemArrayExtension>
+    <f:ValueItemArrayExtension x:Key="Down">
+      <f:ValueItem Keys="ON" Value="on" />
+    </f:ValueItemArrayExtension>
+  </ContentView.Resources>
+  <VerticalStackLayout>
+    <Label x:Name="Text" Text="{f:CommonBinding A, Values={StaticResource Shown}}" />
+    <Entry x:Name="Box" Text="{f:CommonBinding Maybe, Mode=TwoWay, Values={StaticResource Up}, BackValues={StaticResource Down}}" />
+  </VerticalStackLayout>
+</ContentView>

@@ -11,15 +11,15 @@ namespace FastBindings
     {
         public OneWayCommonBinding()
         {
+            _updateManager = new OneWayBindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
-        public OneWayCommonBinding(string target)
+        public OneWayCommonBinding(string target):this()
         {
             Target = target;
         }
 
-        private readonly OneWayBindingUpdateManager<object> _updateManager =
-    new OneWayBindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly OneWayBindingUpdateManager<object> _updateManager;
 
         public string Target
         {
@@ -76,28 +76,12 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
 
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
 
         public override object? ProvideValue(IServiceProvider serviceProvider)
         {

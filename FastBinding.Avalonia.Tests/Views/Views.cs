@@ -17,6 +17,7 @@ namespace FastBindings.Tests.Views
     public partial class Converted : UserControl { public Converted() => AvaloniaXamlLoader.Load(this); }
     public partial class Fallback : UserControl { public Fallback() => AvaloniaXamlLoader.Load(this); }
     public partial class NullValue : UserControl { public NullValue() => AvaloniaXamlLoader.Load(this); }
+    public partial class Mapped : UserControl { public Mapped() => AvaloniaXamlLoader.Load(this); }
     public partial class Accessor : UserControl { public Accessor() => AvaloniaXamlLoader.Load(this); }
     public partial class Identity : UserControl { public Identity() => AvaloniaXamlLoader.Load(this); }
     public partial class SwapCombo : UserControl { public SwapCombo() => AvaloniaXamlLoader.Load(this); }

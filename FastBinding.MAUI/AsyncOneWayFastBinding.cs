@@ -6,10 +6,14 @@ using FastBindings.BindingManagers;
 namespace FastBindings
 {
     [ContentProperty(nameof(Target))]
-    public class AsyncOneWayFastBinding : BaseOneWayBinding, IMarkupExtension
+    public sealed class AsyncOneWayFastBinding : BaseOneWayBinding, IMarkupExtension
     {
-        private readonly AsyncOneWayBindingUpdateManager<IPropertyAccessor> _updateManager =
-    new AsyncOneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper());
+        private readonly AsyncOneWayBindingUpdateManager<IPropertyAccessor> _updateManager;
+
+        public AsyncOneWayFastBinding() 
+        {
+            _updateManager = new AsyncOneWayBindingUpdateManager<IPropertyAccessor>(new FastViewModelTreeHelper(), _arg);
+        }
 
         public string Target
         {
@@ -66,28 +70,11 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? FallbackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
             set => _updateManager.Converter = value;
         }
-
-        [DefaultValue(CacheStrategy.None)]
-        public CacheStrategy CacheStrategy { get; set; }
 
         public object? ProvideValue(IServiceProvider serviceProvider)
         {

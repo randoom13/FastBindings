@@ -14,12 +14,14 @@ namespace FastBindings.BindingManagers
 {
     internal class BindingUpdateManager<T>
     {
-        public BindingUpdateManager(IViewModelTreeHelper<T> treeHelper)
+        public BindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg arg)
         {
             _treeHelper = treeHelper;
+            _arg = arg;
             _convertersProxy = new ConvertersProxy<T>(_treeHelper);
             _notificationProxy = new NotificationProxy<INotificationFilter, T>(_treeHelper);
         }
+        private readonly BindingValueArg _arg;
         private readonly IViewModelTreeHelper<T> _treeHelper;
 
         private ISourceStateManager[] _sourceStateManagers = new ISourceStateManager[0];
@@ -75,8 +77,8 @@ namespace FastBindings.BindingManagers
             set => _convertersProxy.Converter = value;
         }
 
-        public object? TargetNullValue { get; set; }
-        public object? FallBackValue { get; set; }
+        public object? TargetNullValue => _arg.TargetNullValue;
+        public object? FallBackValue => _arg.FallBackValue;
 
         private bool _updatingTarget = false;
         private bool _updatingSource = false;
@@ -149,7 +151,7 @@ namespace FastBindings.BindingManagers
             // the value, so no lookups by name, no publisher and no checks per change.
             if (_sourceStateManagers.Length >= 1 && _sourceStateManagers[0] is SourceViewModelStateManager<T> first
                 && _treeHelper is LightViewModelTreeHelper && cacheStrategy == CacheStrategy.None && _dataContextParams.AnchorObject == null
-                && !HasConverter && !HasNotification && TargetNullValue == null && CanTrackViewModelChanges)
+                && !HasConverter && !HasNotification && TargetNullValue == null && !_arg.MapsValues && CanTrackViewModelChanges)
             {
                 first.DirectPush = PushDirect;
                 _direct = first;
@@ -225,13 +227,7 @@ namespace FastBindings.BindingManagers
         // A value is shown as it is (or TargetNullValue for null); only a failure shows FallBackValue. The test was inverted: every
         // good value was replaced by FallBackValue when one was set, and a failure was handed on as the exception's holder.
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-        private object? CalculateValue(object? val)
-        {
-            if (CanUpdateTarget(val))
-                return val ?? TargetNullValue;
-
-            return FallBackValue ?? val;
-        }
+        private object? CalculateValue(object? val) => _arg.CalculateValue(val);
 
         // The pusher for the last source type seen: a binding's source is nearly always one type, so no lookup per change.
         private Type? _pushType;
@@ -625,7 +621,7 @@ namespace FastBindings.BindingManagers
                 var manager = _sourceStateManagers[index];
                 try
                 {
-                    manager.SetSourceProperty(values.ElementAtOrDefault(index));
+                    manager.SetSourceProperty(_arg.CalculateBackValue(values.ElementAtOrDefault(index)));
                 }
                 catch (Exception ex)
                 {

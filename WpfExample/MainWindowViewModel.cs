@@ -2,7 +2,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Drawing;
-
+using System;
 namespace WpfExample
 {
     public class MainWindowViewModel //: CommonBaseViewModel<MainWindowViewModel>
@@ -26,6 +26,17 @@ namespace WpfExample
             {
                 _color = value;
                 OnPropertyChanged(nameof(Color));
+            }
+        }
+
+        private bool _show;
+        public bool Show 
+        {
+            get => _show;
+            set 
+            {
+                _show = value;
+                OnPropertyChanged(nameof(Show));
             }
         }
 

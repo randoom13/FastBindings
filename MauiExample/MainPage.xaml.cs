@@ -13,6 +13,7 @@
         private void OnCounterClicked(object sender, EventArgs e)
         {
             var model = BindingContext as MainWindowViewModel;
+            model!.Show = !model.Show;
             model!.Mod.MyProperty = Guid.NewGuid().ToString();
             model!.Color = model!.Color == Colors.Green ? Colors.Red : Colors.Green;
             count++;

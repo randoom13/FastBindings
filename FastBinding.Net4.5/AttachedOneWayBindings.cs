@@ -1,4 +1,6 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Markup;
 
@@ -7,6 +9,45 @@ namespace FastBindings
     public abstract class BaseOneWayBinding : MarkupExtension
     {
         internal abstract void Initialize(DependencyObject view);
+
+
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
+        [DefaultValue(CacheStrategy.None)]
+        public CacheStrategy CacheStrategy { get; set; }
+
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set
+            {
+                _arg.Values = value;
+            }
+        }
     }
 
     public class OneWayBindingCollection : ObservableCollection<BaseOneWayBinding>

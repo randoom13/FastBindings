@@ -13,13 +13,15 @@ namespace FastBindings.BindingManagers
 
     internal class AsyncOneWayBindingUpdateManager<T>
     {
-        public AsyncOneWayBindingUpdateManager(IViewModelTreeHelper<T> treeHelper)
+        public AsyncOneWayBindingUpdateManager(IViewModelTreeHelper<T> treeHelper, BindingValueArg arg)
         {
             _treeHelper = treeHelper;
+            _arg = arg;
             _convertersProxy = new ConvertersProxy<T>(_treeHelper);
             _notificationProxy = new NotificationProxy<IBaseNotificationFilter, T>(_treeHelper);
         }
         private readonly TargetInfo _targetInfo = new TargetInfo();
+        private readonly BindingValueArg _arg;
         private readonly IViewModelTreeHelper<T> _treeHelper;
         private ISourceStateManager[] _sourceStateManagers = Array.Empty<ISourceStateManager>();
         private readonly ConvertersProxy<T> _convertersProxy;
@@ -80,8 +82,8 @@ namespace FastBindings.BindingManagers
             set => _convertersProxy.Converter = value;
         }
 
-        public object? TargetNullValue { get; set; }
-        public object? FallBackValue { get; set; }
+        public object? TargetNullValue => _arg.TargetNullValue;
+        public object? FallBackValue => _arg.FallBackValue;
         private bool _updatingSource = false;
         private bool _updatingTarget = false;
 
@@ -156,13 +158,7 @@ namespace FastBindings.BindingManagers
             }
         }
 
-        private object? CalculateValue(object? val)
-        {
-            if (!(val is ExceptionHolder))
-                return val ?? TargetNullValue;
-
-            return FallBackValue ?? val;
-        }
+        private object? CalculateValue(object? val) => _arg.CalculateValue(val);
 
         // the listener for the source state managers, made once for every binding (see WeakEventPublisher.Listen)
         private static readonly Action<object, object, object?> Updated = (manager, sender, value) => ((AsyncOneWayBindingUpdateManager<T>)manager).OnViewModelValueUpdated(sender, value!);

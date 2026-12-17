@@ -3,7 +3,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:MauiExample"
              xmlns:custom="clr-namespace:FastBindings;assembly=FastBinding.MAUI"
+             xmlns:System="clr-namespace:System;assembly=mscorlib"
              x:Class="MauiExample.MainPage">
+    <ContentPage.Resources>
+        <System:Boolean x:Key="JustShow">True</System:Boolean>
+        <System:Boolean x:Key="JustHide">False</System:Boolean>
+        <Color x:Key="NormalFontWeight">Red</Color>
+        <Color x:Key="InitialFontWeight">Violet</Color>
+        <custom:ValueItemArrayExtension x:Key="ValueItems">
+            <custom:ValueItem Keys="{StaticResource JustShow}" 
+                              Value="{StaticResource NormalFontWeight}" />
+            <custom:ValueItem Keys="{StaticResource JustHide}" 
+                              Value="{StaticResource InitialFontWeight}" />
+            <custom:ValueItem Keys="{x:Null}" 
+                     Value="{StaticResource InitialFontWeight}" />
+        </custom:ValueItemArrayExtension>
+    </ContentPage.Resources>
     <ScrollView>
         <VerticalStackLayout
             Spacing="25"
@@ -19,8 +34,16 @@
                 </Rectangle.Fill>
             </Rectangle>
             </Grid>
-            <Label Text="{local:MyCustomExtension Greeting='Hi', Name='Maui'}"/>
-            <Label Text="{Binding Greeting}"  HorizontalOptions="Fill" VerticalOptions="Fill"/>
+            <Label>
+                <Label.FormattedText>
+                    <FormattedString >
+                        <Span TextColor="White"
+                  BackgroundColor="{custom:CommonBinding Sources=Show, Values={StaticResource ValueItems}}"
+                  TextDecorations="Underline"
+                  Text="A Span can also respond to any gestures that are added to the span's GestureRecognizers collection. For example, a TapGestureRecognizer has been added to the second Span in the above examples."/>
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
             <Label HorizontalOptions="Fill"  x:Name="RRR" Text="fdfdfdfdfdfdfdfdfdfdfdfdfddddddddddddddddddddddddddddddddddddddddd">
                 <custom:AttachedOneWayBindings.Collections>
                     <custom:OneWayBindingCollection>

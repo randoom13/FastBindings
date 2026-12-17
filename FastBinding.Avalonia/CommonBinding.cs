@@ -16,6 +16,44 @@ namespace FastBindings
 {
     public abstract class BaseBinding : AvaloniaObject
     {
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set => _arg.Values = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? BackValues
+        {
+            get => _arg.BackValues;
+            set => _arg.BackValues = value;
+        }
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
         [DefaultValue(CacheStrategy.None)]
         public CacheStrategy CacheStrategy { get; set; }
 
@@ -28,6 +66,11 @@ namespace FastBindings
                 return AvaloniaProperty.UnsetValue;
 
             var targetObject = valueTarget?.TargetObject as AvaloniaObject;
+            // A binding given a StaticResource (Values={StaticResource …}, Converter={StaticResource …}) is the target object the
+            // compiler reports: it put the binding, an AvaloniaObject, on its parent stack to resolve that resource. The element
+            // whose property this sets is the next object down the stack.
+            if (targetObject is BaseBinding)
+                targetObject = ElementUnder(serviceProvider);
             if (targetObject == null)
                 return AvaloniaProperty.UnsetValue;
 
@@ -67,6 +110,10 @@ namespace FastBindings
             }
             return SetsNothing.For(serviceProvider);   // inside a control template, a binding that sets nothing
         }
+
+        private static AvaloniaObject? ElementUnder(IServiceProvider serviceProvider) =>
+            (serviceProvider.GetService(typeof(IAvaloniaXamlIlParentStackProvider)) as IAvaloniaXamlIlParentStackProvider)?
+                .Parents.OfType<AvaloniaObject>().FirstOrDefault(p => !(p is BaseBinding));
 
         /// <summary>What this binding reports its problems as; null while no logger is set (see <see cref="FastBindingsDiagnostics.Logger"/>).</summary>
         internal Diagnostics.BindingDescription? Description;
@@ -157,8 +204,7 @@ namespace FastBindings
 
     public class CommonBinding : BaseBinding
     {
-        private readonly BindingUpdateManager<object> _updateManager
-            = new BindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly BindingUpdateManager<object> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -216,20 +262,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -240,10 +272,11 @@ namespace FastBindings
         // Constructor
         public CommonBinding()
         {
+            _updateManager = new BindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
         // Constructor with parameter
-        public CommonBinding(string sources)
+        public CommonBinding(string sources) : this()
         {
             Sources = sources?.Trim() ?? string.Empty;
         }

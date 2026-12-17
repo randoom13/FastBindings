@@ -10,8 +10,7 @@ namespace FastBindings
 {
     public class AsyncCommonBinding : BaseBinding
     {
-        private readonly AsyncBindingUpdateManager<object> _updateManager = 
-            new AsyncBindingUpdateManager<object>(new LightViewModelTreeHelper());
+        private readonly AsyncBindingUpdateManager<object> _updateManager;
 
         [DefaultValue(null)]
         public string? NotificationPath
@@ -69,20 +68,6 @@ namespace FastBindings
         }
 
         [DefaultValue(null)]
-        public object? FallBackValue
-        {
-            get => _updateManager.FallBackValue;
-            set => _updateManager.FallBackValue = value;
-        }
-
-        [DefaultValue(null)]
-        public object? TargetNullValue
-        {
-            get => _updateManager.TargetNullValue;
-            set => _updateManager.TargetNullValue = value;
-        }
-
-        [DefaultValue(null)]
         public IValueConverterBase? Converter
         {
             get => _updateManager.Converter;
@@ -91,9 +76,10 @@ namespace FastBindings
 
         public AsyncCommonBinding()
         {
+            _updateManager = new AsyncBindingUpdateManager<object>(new LightViewModelTreeHelper(), _arg);
         }
 
-        public AsyncCommonBinding(string sources)
+        public AsyncCommonBinding(string sources):this()
         {
             Sources = sources?.Trim() ?? string.Empty;
         }

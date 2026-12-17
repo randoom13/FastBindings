@@ -1,6 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 
 namespace FastBindings
@@ -8,6 +10,40 @@ namespace FastBindings
     public abstract class BaseOneWayBinding : AvaloniaObject
     {
         internal abstract void Initialize(Control control);
+
+        [DefaultValue(null)]
+        public object? TargetNullValue
+        {
+            get => _arg.TargetNullValue;
+            set => _arg.TargetNullValue = value;
+        }
+
+        [DefaultValue(null)]
+        public object? FallbackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        /// <summary>The name this property had before <see cref="FallbackValue"/>; XAML written with it keeps working.</summary>
+        [DefaultValue(null)]
+        public object? FallBackValue
+        {
+            get => _arg.FallBackValue;
+            set => _arg.FallBackValue = value;
+        }
+
+        [DefaultValue(null)]
+        public IEnumerable<ValueItem>? Values
+        {
+            get => _arg.Values;
+            set => _arg.Values = value;
+        }
+
+        protected readonly BindingValueArg _arg = new BindingValueArg();
+
+        [DefaultValue(CacheStrategy.None)]
+        public CacheStrategy CacheStrategy { get; set; }
     }
 
     public class OneWayBindingCollection : AvaloniaList<BaseOneWayBinding>
