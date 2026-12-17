@@ -2,10 +2,13 @@
 
 All four packages share one version: FastBindings (Avalonia), FastBindings.MAUI, FastBindings.WPF_50 and FastBindings.WPF_45.
 The release workflow takes the section "Next release" as the release's notes; once released, rename it to its version and
-start a new one. The next release adds features, so it is a minor version (1.2.0): run the release workflow with
-**bump: minor**.
+start a new one.
 
 ## Next release
+
+- Packages go to nuget.org through Trusted Publishing (the nuget workflow): no NuGet API key is stored.
+
+## 1.2.0
 
 ### New
 - **`Values` and `BackValues`** on every binding (from randoom13/FastBindings): tables of `ValueItem`s (`Keys`, `Value`),

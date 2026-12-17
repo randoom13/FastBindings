@@ -16,4 +16,5 @@ jobs:
       - name: publish docs/wiki
         env:
           GH_TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
-        run: scripts/publish-wiki.sh "Wiki: docs/wiki at ${GITHUB_SHA::7}"
+        run: |
+          scripts/publish-wiki.sh "Wiki: docs/wiki at ${GITHUB_SHA::7}"

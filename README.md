@@ -27,8 +27,14 @@ dotnet run -c Release --project FastBinding.Net5.Benchmark    # classic {Binding
 - **What it does:** builds and tests everything on Windows (with the MAUI workload, so `FastBindings.MAUI` has its Android,
   iOS, Mac Catalyst and Windows libraries), packs with `scripts/pack.sh` and checks each package's contents with
   `scripts/check-packages.py`. The packages are kept as the run's artifact.
-- **Publish** (a tick when starting it): tags the commit `vX.Y.Z`, makes a GitHub release with the packages and, when the
-  repository has a `NUGET_API_KEY` secret (Settings → Secrets and variables → Actions), pushes them to nuget.org.
+- **Publish** (a tick when starting it): tags the commit `vX.Y.Z`, makes a GitHub release with the packages, starts the
+  *nuget* workflow to push them to nuget.org, and publishes `docs/wiki` as the repository's wiki.
+- **nuget.org** (`.github/workflows/nuget.yml`) uses [Trusted Publishing](https://aka.ms/nuget/trusted-publishing): no API
+  key is stored; each run trades its GitHub token for a NuGet key that lasts an hour. Once: on nuget.org, with the account
+  that owns the packages, *Trusted Publishing* → a policy for owner `randoom13`, repository `FastBindings`, workflow
+  `nuget.yml`; here, the Actions variable `NUGET_USER` = that account's user name. To push a release made before (or
+  again): Actions → *nuget* → *Run workflow* with its tag; a version already on nuget.org is skipped.
+- **The wiki** alone: Actions → *wiki* → *Run workflow* (`docs/wiki/README.md`).
 - Locally: `scripts/pack.sh 1.1.4 out` (`MAUI_CORE_ONLY=1` without the MAUI workload), then `scripts/check-packages.py out 1.1.4`.
 
 `FastBindings.WPF` (`FastBinding.Package`) is not released: the WPF packages are `FastBindings.WPF_50` and `FastBindings.WPF_45`.
